@@ -4,6 +4,8 @@ Cập nhật ngữ cảnh: 03/12/2026, múi giờ Asia/Saigon. Tiến trình tha
 
 ## Dự án và phạm vi thư mục
 
+- GitHub cập nhật 03/12/2026: source [f09f5c5](https://github.com/dinhtung2722005/project_flim/commit/f09f5c5) gồm95file và README viết lại; đã hợp nhất commit Colab9019b68 vào mốc [322ec25](https://github.com/dinhtung2722005/project_flim/commit/322ec258f20422c94f475f44261aadefae2bc547), push origin/main và xác minh bằng git ls-remote. Notebook10cells44files41Python/sourcehash b4eea11eca61aca50b1067394ca34bba2be117e64108c8a57a5aaf16d35384ef vẫn khớp/output sạch. Commit ghi nhận tiến trình sau mốc này chỉ cập nhật tài liệu. Không đưa secrets/runtime/trọng số/tài liệu cá nhân vào Git; không deploy hoặc đổi gate Colab/production.
+
 - GitHub cập nhật 25/11/2026: source commit [853f658](https://github.com/dinhtung2722005/project_flim/commit/853f6581f9de69b014d9fa11076f814b7c778505) đã push lên origin/main, kiểm tra refs/heads/main khớp. Gồm chatbot/catalog/Colab notebook, điểm/review, UI tài khoản/đoàn phim, lượt xem và admin moderation/health/CSV/bulk; migration/schema/API/README/plan/test đi cùng. Chỉ source, cấu hình mẫu, kiểm thử và tài liệu phim; không đưa credential, runtime, video, tài liệu cá nhân hay sơ đồ đánh giá năng lực lên repo. Đây là cập nhật source, không deploy hoặc nghiệm thu Colab/provider/production.
 
 
