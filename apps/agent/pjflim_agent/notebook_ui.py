@@ -30,6 +30,8 @@ def answer_html(result):
     parts = ["<p><strong>Trợ lý pj-Flim</strong></p>", "<p>" + e(result.get("answer", "")) + "</p>"]
     if result.get("demo"):
         parts.append("<p><em>Dữ liệu demo: phim giả, không có video hoặc điểm thật.</em></p>")
+    if result.get("test_catalog"):
+        parts.append("<p><em>Catalog test do bạn cung cấp; chưa xác nhận xuất bản hoặc phát video trên website.</em></p>")
     for card in result.get("cards", []):
         parts.append("<hr><p><strong>" + e(card.get("name", "")) + "</strong> · " + e(card.get("year") or "Chưa có năm") + "</p>")
         parts.append("<p>" + e(" · ".join(card.get("genres", []))) + "</p>")

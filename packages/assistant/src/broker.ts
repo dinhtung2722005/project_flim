@@ -52,7 +52,7 @@ export class AssistantBroker {
       },
     });
     await c.bindQueue(this.prefix + ".jobs", this.prefix + ".events", "work");
-    await c.prefetch(1);
+    await c.prefetch(4);
   }
   async publish(wake: AssistantWake) {
     const c = this.channel;

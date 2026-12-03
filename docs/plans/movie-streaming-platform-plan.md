@@ -1,7 +1,18 @@
 # Kế hoạch hoàn chỉnh: Web xem phim với Node.js và Cloudinary
 
-Ngày lập: 08/11/2026. Cập nhật: 25/11/2026, múi giờ Asia/Saigon. Phiên bản: 2.43.
+Ngày lập: 08/11/2026. Cập nhật: 03/12/2026, múi giờ Asia/Saigon. Phiên bản: 2.48.
 
+Phiên bản 2.48 (03/12/2026): sửa lời chào bị đưa vào tìm phim. Router nhận diện lời chào/cảm ơn/tạm biệt/hỏi khả năng trước bộ lọc, chạy CATALOG có bằng chứng HELP kể cả khi tắt fast path; giữ searchState và thứ tự phim qua lượt xã giao. UI dùng Phản hồi nhanh và ẩn đánh giá/bộ lọc trên lời chào. 177 logic/733 API-E2E (240 search-v2,50 E2E) và 7 lượt Chrome local đạt; không thay schema/API/quyền, không nghiệm thu Qwen/Colab mới. Xem [bổ sung kiểm thử](../testing/assistant-search-v2-2026-12-03.md).
+
+Phiên bản 2.47 (03/12/2026): hoàn thiện sáu phần chatbot search v2: khoảng năm/đa thể loại/loại trừ, fuzzy + E5 CPU, fast CATALOG có nhãn đúng, hỏi tiếp giữ searchState, benchmark có nhãn và UI giải thích/phản hồi. 199Python(197pass/2skip),495API/E2E/30logic; top5 benchmark curated tăng90→97,5%, 8fast local p95 1341ms. Migration thêm cột feedback, 59 bảng/126ops/98paths, quyền giữ. [Runbook](../api/assistant-search-v2.md), [nghiệm thu và giới hạn](../testing/assistant-search-v2-2026-12-03.md). Chưa ANN/index bền/private personalization/production.
+
+Phiên bản 2.46 (03/12/2026): cải tiến chatbot theo bốn phần người dùng chọn: bộ lọc tìm phim, hỏi tiếp/chọn theo số thứ tự, gợi ý phim tương tự metadata và kiểm thử hội thoại. Parent giữ ID/thứ tự từ server, không tự đổi số khi phim bị ẩn; similarity kiểm lại cả phim nguồn và kết quả. Qwen local giữ inference/JSON/proof validation, không fallback giả. Không đổi 59 bảng/125 operation. [Runbook](../api/assistant-conversation.md), [nghiệm thu](../testing/assistant-conversation-2026-12-03.md). E5/index live, private personalization và production vẫn còn mở.
+
+Phiên bản 2.45 (03/12/2026): cài Qwen2.5:7b local qua Ollama/Docker GPU cho chatbot website. Có lệnh tải/kiểm model, network riêng và volume bền; không publish Ollama. Sửa kết thúc lượt bằng JSON/schema ID quan sát, bỏ run ID khỏi prompt.176 Python tests (174 đạt,2 skip widget),4 case API/Qwen và Chrome desktop/mobile đạt; build API/web đạt.59 bảng/125 operation không đổi. Chưa nghiệm thu tải/HA/production hoặc hoàn tất các gate Colab/E5. [Hướng dẫn](../api/assistant-local-model.md).
+
+
+
+Phiên bản 2.44 (03/12/2026): cho phép xuất bản metadata title với metadataOnly=true, catalog hiển thị khi chưa có video, hasPlayableVideo và UI Chưa có video; playback/episode HLS+backup giữ nguyên.4phimtest đã công khai metadata;2833integration+237assistant và Chromeanonymous/mobile đạt.59bảng/125ops/97paths/66admin/90codes không đổi. [Runbook](../api/metadata-catalog.md). Batch và publish mặc định vẫn cần video, chưa production/Colab nghiệm thu đầy đủ.
 
 Phiên bản 2.43 (25/11/2026): quản lý phim hàng loạt tối đa20phim, ADD/REPLACE genres và PUBLISH/UNPUBLISH, preview bất biến/ETag/quyền hiện hành, biên nhận nguyên tử theo phim và lịch sử riêng/tiếp tục sau lỗi. Thêm catalog_batches →59bảng,125ops/97paths/66admin,19permission/46liên kết và90codes. [Runbook](../api/catalog-batches.md), [kiểm thử](../testing/catalog-batches-2026-11-25.md).
 

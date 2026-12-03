@@ -216,3 +216,16 @@ Hai route lazy-load /admin/viewer-reviews và /admin/catalog-health với menu/r
 ## Quản lý phim hàng loạt — 25/11/2026
 
 CatalogBatchTools trong kho admin giữ tối đa20phim, form action/genres/reason, preview trước/sau và xác nhận rõ. Fields/selection đổi thì bỏ preview đang hiển thị; request abort khi tools unmount. AdminCatalogBatches thêm route/menu /admin/catalog-batches, cursor/filter/history riêng và chi tiết per-title; chỉ cho tiếp tục khi cùng session/quyền và chưa hết hạn. Không tự refresh ETag phim để ghi đè. [Runbook](api/catalog-batches.md).
+
+
+## Tham chiếu ảnh theo tài khoản — 03/12/2026
+
+poster() dùng helper cloudinary-image.ts. PublicID thông thường giữ VITE_CLOUDINARY_CLOUD_NAME hiện có; tham chiếu định dạng cloudinary-image/<cloudName>/<publicId> chọn tài khoản ảnh rõ ràng. Đây là namespace dành riêng cho image refs, không phải URL hoặc video policy. Chỉ tạo URL HTTPS res.cloudinary.com/image/upload, kiểm cloud/publicId/width và loại dot/empty segments/URL/query/fragment. Credential ảnh nằm ngoài bundle trong .env.catalog-images.local; frontend chỉ đọc cloudName công khai từ reference.7test helper, webbuild và Chrome4ảnh thật đạt; xem docs/testing/listtest-import-2026-12-03.md.
+
+
+## Hiển thị phim chưa có video — 03/12/2026
+
+Catalog và trang chi tiết nhận hasPlayableVideo. false hiện nhãn/nút khóa “Chưa có video”, vẫn mở metadata/ảnh/đoàn phim/lưu yêu thích; không tạo link hoặc request playback. Admin chi tiết phim có checkbox hiển thị khi chưa cóvideo để gửi metadataOnly=true với catalog.publish và ETag. Hướng dẫn/giới hạn batch và bằng chứng [metadata catalog](api/metadata-catalog.md).4phimlisttest hiện công khai cho khách; không mở draft hoặc episode chưa sẵn sàng.
+
+
+Cập nhật 03/12/2026 — [chatbot search v2](api/assistant-search-v2.md): bộ lọc nâng cao, E5 CPU local, nhánh tra cứu nhanh có nhãn đúng, refinement và phản hồi owner-only. CATALOG hiện có thể dùng hybrid E5 nhưng không chạy Qwen; các mô tả chỉ keyword trước đây là baseline lịch sử.

@@ -18,7 +18,7 @@ export class PublicViewStatsController {
   @Get(":id/views")
   @ApiOperation({
     summary:
-      "Read qualified view count for a public playable title, definition 2; counts start at measurementStartedAt, not page opens.",
+      "Read qualified view count for published title metadata, definition 2; counts start at measurementStartedAt, not page opens.",
   })
   get(
     @Param("id", UuidPipe) id: string,

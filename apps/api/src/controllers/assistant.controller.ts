@@ -7,6 +7,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   Res,
 } from "@nestjs/common";
@@ -27,6 +28,7 @@ import {
   AssistantToolDto,
   AssistantResultDto,
   AssistantFailureDto,
+  AssistantUserFeedbackDto,
 } from "../dto/assistant.dto";
 @ApiTags("Viewer / Assistant")
 @ApiBearerAuth()
@@ -109,6 +111,28 @@ export class AssistantController {
     res.setHeader("Cache-Control", "private, no-store");
     return this.assistant.get(actor, id);
   }
+  @Put("runs/:id/feedback")
+  @ApiOperation({
+    summary:
+      "Save or replace your feedback on a completed assistant answer; same value is idempotent.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Saved UP/DOWN and optional structured reason.",
+  })
+  @ApiResponse({
+    status: 404,
+    description: "Run absent, expired or owned by another account.",
+  })
+  feedback(
+    @Actor() actor: Principal,
+    @Param("id", UuidPipe) id: string,
+    @Body() dto: AssistantUserFeedbackDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader("Cache-Control", "private, no-store");
+    return this.assistant.userFeedback(actor, id, dto);
+  }
   @Delete("runs/:id")
   @HttpCode(204)
   @ApiOperation({
@@ -137,6 +161,14 @@ export class AssistantInternalController {
   ) {
     this.assistant.checkWorker(key);
     return this.assistant.claim(id);
+  }
+  @Post(":id/fast-results")
+  @HttpCode(200)
+  fastResult(
+    @Param("id", UuidPipe) id: string,
+    @Headers("authorization") token: string | undefined,
+  ) {
+    return this.assistant.fastResult(id, this.cap(token));
   }
   @Post(":id/tools")
   @HttpCode(200)

@@ -29,6 +29,7 @@ export function configureViewerOpenApi(doc: OpenAPIObject) {
       backdropAssetRef: { ...str, nullable: true },
       trailerAssetRef: { ...str, nullable: true },
       publishedAt: time,
+      hasPlayableVideo: { ...bool, description: "True only when a published episode has verified HLS and backup. Metadata can be public when false." },
     },
     ["id", "kind", "slug", "localizedTitle"],
   );

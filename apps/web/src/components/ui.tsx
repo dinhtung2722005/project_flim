@@ -168,8 +168,9 @@ export function MovieCard({ movie }: { movie: Row }) {
         <span className="poster-kind">
           {movie.kind === "SERIES" ? "PHIM BỘ" : "PHIM LẺ"}
         </span>
+        {movie.hasPlayableVideo === false && <span className="poster-availability">Chưa có video</span>}
         <span className="card-play">
-          <Play size={25} fill="currentColor" />
+          {movie.hasPlayableVideo === false ? <Clapperboard size={25} /> : <Play size={25} fill="currentColor" />}
         </span>
       </div>
       <small className="view-count card-views">{countLabel(movie.viewCount)} lượt xem</small>

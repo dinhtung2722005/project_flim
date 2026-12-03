@@ -1,156 +1,149 @@
 # pj-Flim
 
-Mới25/11: [quản lý phim hàng loạt](docs/api/catalog-batches.md) tại /admin/titles: chọn tối đa20phim, gắn/thay thể loại, xuất bản/ẩn với preview và xác nhận; lịch sử riêng tại /admin/catalog-batches có kết quả từng phim và tiếp tục sau lỗi. Kiểm quyền/phiên bản/HLS/backup ở backend. [Kiểm thử](docs/testing/catalog-batches-2026-11-25.md).
+Nền tảng web xem phim theo yêu cầu, gồm giao diện người xem, trang quản trị, phát video HLS và chatbot tra cứu dữ liệu phim.
 
-Admin nâng cao25/11: [kiểm duyệt đánh giá, kiểm tra kho phim và xuất CSV](docs/api/admin-advanced.md). Mở /admin/viewer-reviews, /admin/catalog-health hoặc nút Xuất CSV ở trang tổng quan; quyền được kiểm ở cả UI/API.
+**Cập nhật: 03/12/2026.** Backend Node.js/NestJS, frontend React/Vite, PostgreSQL, Cloudinary và RabbitMQ. Website đã chạy thử local; các phần thử nghiệm Colab và triển khai production có tiêu chí nghiệm thu riêng.
 
-Mới25/11: [thống kê lượt xem](docs/api/view-statistics.md) trên thẻ phim/detail/watch và báo cáo admin7/30/90 ngày. Chỉ cộng khi xem đủ ngưỡng, khử trùng theo phim/định danh/ngày UTC, xử lý qua RabbitMQ riêng. Cần chạy analytics worker; số liệu bắt đầu từ khi bật tính năng.
-
-Mới25/11: [đánh giá người xem pj-Flim](docs/api/viewer-reviews.md) trên trang phim/trang xem: chấm1–10, viết/sửa/xóa nhận xét của mình, điểm trung bình cộng đồng và thu gọn spoiler. Không cần key nguồn ngoài.
-
-Nghiệm thu Colab25/11: [hướng dẫn chạy GPU và kiểm runtime-report](docs/testing/colab-acceptance-2026-11-25.md). Có lệnh agent:acceptance; hiện chờ báo cáo từ Colab thật, chưa xác nhận Qwen/E5 live.
-
-Cập nhật24/11: chatbot đọc [điểm IMDb/Metacritic và review TMDB](docs/api/assistant-feedback.md); chọn **Điểm và review** trong cuộc trò chuyện. Review mặc định ẩn nội dung, có đoạn trích khi tắt tránh spoiler; thiếu key/cache sẽ báo chưa có dữ liệu.
-
-Cập nhật24/11: [UI tài khoản/bảo mật, đoàn phim, banner và xử lý báo lỗi](docs/api/account-ui-and-site.md); [benchmark gợi ý và18phép đo chất lượng nén](docs/testing/quality-baseline-2026-11-24.md). Hồi quy2624kiểm tra (275frontend) đạt; API110operation/84path.
-
-Nền tảng xem phim theo yêu cầu (VOD), gồm giao diện React/Vite cho người xem và admin, backend Node.js/NestJS, PostgreSQL, Cloudinary và RabbitMQ.
-
-Repository: [dinhtung2722005/project_flim](https://github.com/dinhtung2722005/project_flim). Cập nhật ngày **13/11/2026**.
-
-> Đã có giao diện người xem, trang quản trị và player HLS nối API thật, cùng MP4 dự phòng cho nguồn MP4 đã xác minh. Khi video không tải, thử Ctrl+F5 rồi Đổi cách phát bên dưới video; nếu trình duyệt chặn tự phát, bấm Phát video. Mở http://localhost:3000 và http://localhost:3000/admin sau khi build cả web/API. Xem [hướng dẫn frontend](docs/frontend.md). Các script local dùng Windows tại `E:\pj-Flim`; ma trận thiết bị và tải chưa nghiệm thu.
-
-Giao diện cập nhật 13/11/2026: chữ và nút lớn hơn, tìm kiếm/lọc rõ hơn, danh sách tập cạnh video trên màn hình rộng, menu admin gọn trên điện thoại và bảng/form dễ đọc. Chạy tại http://localhost:3000; dùng Ctrl+F5 để tải bản giao diện mới. Xem [chi tiết giao diện](docs/frontend.md).
+- Repository: [dinhtung2722005/project_flim](https://github.com/dinhtung2722005/project_flim)
+- Website local: http://localhost:3000
+- Admin: http://localhost:3000/admin
+- Chatbot: http://localhost:3000/assistant
+- Swagger local: http://localhost:3000/api/docs
+- Kế hoạch hiện hành: [movie-streaming-platform-plan.md](docs/plans/movie-streaming-platform-plan.md), phiên bản 2.48.
 
 ## Mục lục
 
-- [Tính năng đã có](#tính-năng-đã-có)
-- [Công nghệ](#công-nghệ)
-- [Kiến trúc](#kiến-trúc)
-- [Cấu trúc source](#cấu-trúc-source)
-- [Yêu cầu môi trường](#yêu-cầu-môi-trường)
-- [Cài đặt lần đầu](#cài-đặt-lần-đầu)
-- [Chạy dự án](#chạy-dự-án)
-- [Swagger và xác thực](#swagger-và-xác-thực)
-- [Database](#database)
-- [Luồng upload và phát video](#luồng-upload-và-phát-video)
-- [Quy ước API và lỗi](#quy-ước-api-và-lỗi)
-- [Kiểm thử](#kiểm-thử)
-- [Lệnh thường dùng](#lệnh-thường-dùng)
-- [Khắc phục lỗi local](#khắc-phục-lỗi-local)
-- [Giới hạn và việc tiếp theo](#giới-hạn-và-việc-tiếp-theo)
-- [Tài liệu chi tiết](#tài-liệu-chi-tiết)
+1. [Tính năng](#tính-năng)
+2. [Công nghệ và kiến trúc](#công-nghệ-và-kiến-trúc)
+3. [Cấu trúc dự án](#cấu-trúc-dự-án)
+4. [Cài đặt lần đầu](#cài-đặt-lần-đầu)
+5. [Chạy dự án](#chạy-dự-án)
+6. [Chatbot local và Google Colab](#chatbot-local-và-google-colab)
+7. [Thiết kế database và API](#thiết-kế-database-và-api)
+8. [Kiểm thử](#kiểm-thử)
+9. [Khắc phục lỗi](#khắc-phục-lỗi)
+10. [Giới hạn và phát triển tiếp](#giới-hạn-và-phát-triển-tiếp)
+11. [Tài liệu](#tài-liệu)
 
-## Tính năng đã có
+## Tính năng
 
-| Nhóm               | Chức năng                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Tài khoản          | Đăng ký MEMBER, đăng nhập, JWT access, refresh rotation, phiên phía server, logout, xác minh email và đặt lại mật khẩu |
-| Bảo mật            | Argon2id, TOTP/recovery codes, step-up, kiểm quyền hiện hành và thu hồi phiên khi tài khoản/quyền thay đổi             |
-| Phân quyền         | 5 role: MEMBER, EDITOR, ADMIN, SUPER_ADMIN, AUDITOR; 18 permission và kiểm quyền theo tài nguyên                       |
-| Quản trị nội dung  | Phim, mùa, tập, thể loại, diễn viên/đạo diễn, banner, settings và điều kiện xuất bản                                   |
-| Quản trị tài khoản | Danh sách user, trạng thái, gán role và bảo vệ SUPER_ADMIN khả dụng cuối cùng                                          |
-| Audit              | Ghi cùng transaction với mutation; đọc/lọc log; không có API sửa/xóa audit                                             |
-| Danh mục công khai | Danh sách, tìm kiếm/lọc, chi tiết phim/mùa/tập và phim liên quan cùng thể loại; ẩn nội dung draft                      |
-| Media              | Upload intent có chữ ký, trình duyệt upload trực tiếp Cloudinary, xác minh file/owner/tập, retry processing            |
-| Xử lý nền          | RabbitMQ, outbox/inbox, HLS bất đồng bộ, webhook có chữ ký, retry/backoff, DLQ và đối soát                             |
-| Backup             | Sao lưu nguồn dạng stream, SHA-256, manifest và đọc lại để xác minh trước VERIFIED                                     |
-| Playback           | Phiên khách/tài khoản, tạo/đọc/gia hạn/đóng, giới hạn đồng thời, idempotency và pin phiên bản asset                    |
-| Gợi ý              | Trang Dành cho bạn: TF-IDF/multi-hot/cosine + MMR, opt-in, feedback/hoàn tác và snapshot cursor riêng tư |
-| Cá nhân            | Yêu thích, lịch sử, xem tiếp, progress chống ghi đè và báo lỗi có kiểm ownership                                       |
-| Telemetry          | Nhận batch sự kiện, chống trùng và ghi outbox bền; chưa có consumer tổng hợp analytics                                 |
-| Hợp đồng API       | DTO validation toàn cục, Swagger/OpenAPI, global exception handler, requestId và 81 mã lỗi                             |
+### Người xem
 
-Quy mô hợp đồng hiện tại: **97 operation trên 73 path OpenAPI**, gồm **49 operation admin**. Số liệu mô tả API hiện có, không có nghĩa toàn bộ kế hoạch sản phẩm đã hoàn tất.
+- Duyệt phim lẻ/phim bộ, tìm kiếm trực tiếp, lọc thể loại và xem thông tin phim, mùa, tập, diễn viên/đạo diễn.
+- Xem ảnh bìa và metadata của phim đã công khai dù chưa có video. Phim này có nhãn **Chưa có video** và không được cấp phiên phát.
+- Phát HLS với chất lượng tự động hoặc chọn mức thực có trong nguồn; có phục hồi hữu hạn và MP4 dự phòng khi nguồn đã được xác minh.
+- Đăng ký, đăng nhập, refresh token, đăng xuất, xác minh email, đặt lại mật khẩu và quản lý phiên.
+- Lưu yêu thích, lịch sử, xem tiếp và đồng bộ tiến độ; báo lỗi khi phát.
+- Chấm điểm 1–10, viết/sửa/xóa đánh giá của mình, xem điểm cộng đồng và nội dung có cảnh báo spoiler.
+- Xem điểm IMDb/Metacritic qua OMDb và review TMDB đã đồng bộ. Thiếu dữ liệu được báo rõ.
+- Trang **Dành cho bạn** với cá nhân hóa opt-in, lý do gợi ý, không quan tâm và hoàn tác.
 
-Đã có [mã hóa/nén đa độ phân giải H.264/AAC](docs/api/encoding.md): admin chọn Tiết kiệm dữ liệu, Cân bằng 720p hoặc Full HD 1080p khi upload. Các mức được giới hạn theo nguồn và kiểm trước READY; video cũ giữ nguyên. [Kiểm thử mới](docs/testing/encoding-2026-11-13.md) gồm Cloudinary/Chrome thật tới 1080p; chưa có VMAF/per-title/HDR/đa codec.
+### Quản trị
 
-Xem [gợi ý cá nhân hóa](docs/api/recommendations.md) tại http://localhost:3000/for-you. Mặc định tắt; bật rồi lưu/xem phim để tạo sở thích. Bản đầu không dùng AI agent, Colab hoặc dữ liệu tài khoản khác.
+- Quản lý phim, mùa, tập, thể loại, người tham gia, banner, settings và tài khoản.
+- Upload video trực tiếp lên Cloudinary bằng chữ ký cấp theo upload intent; kiểm owner, tập phim, kích thước và cấu hình xử lý.
+- Theo dõi HLS, backup, lỗi xử lý và retry. Worker không tự xuất bản nội dung.
+- Xuất bản/ẩn phim có kiểm phiên bản và quyền; có chế độ công khai metadata trước khi có video.
+- Quản lý phim hàng loạt: preview, thực thi có biên nhận và kiểm phiên bản từng phim, tối đa 20 phim.
+- Kiểm duyệt đánh giá người xem: ẩn/khôi phục có lý do và audit.
+- Kiểm tra catalog thiếu dữ liệu/chưa sẵn sàng, thống kê lượt xem và xuất CSV.
+- Phân quyền MEMBER, EDITOR, ADMIN, SUPER_ADMIN, AUDITOR; nhật ký quản trị ghi cùng transaction.
 
-## Công nghệ
+### Chatbot
 
-| Thành phần | Công nghệ                                                          |
-| ---------- | ------------------------------------------------------------------ |
-| Frontend   | React 19, TypeScript, React Router, Vite, hls.js và Lucide         |
-| Runtime    | Node.js, yêu cầu tối thiểu 22.12; môi trường local đã dùng Node 24 |
-| API        | NestJS 11, TypeScript 5.9, Express                                 |
-| Validation | class-validator, class-transformer, DTO riêng theo nghiệp vụ       |
-| Database   | PostgreSQL 17 local, Prisma 7 với adapter pg                       |
-| Media/CDN  | Cloudinary signed upload, HLS và CDN                               |
-| Hàng đợi   | RabbitMQ 4, amqplib, durable/quorum queue                          |
-| Xác thực   | JWT, Argon2id, TOTP, recovery codes và token một lần               |
-| Backup     | Filesystem cho local; adapter S3 qua AWS SDK                       |
-| Tài liệu   | @nestjs/swagger và OpenAPI sinh từ controller/DTO                  |
-| Kiểm thử   | Integration HTTP bằng Supertest, PostgreSQL tạm và RabbitMQ        |
+- Tìm theo tên, lỗi gõ gần đúng, nội dung, năm/khoảng năm, quốc gia, thể loại và điều kiện loại trừ.
+- Kết hợp lexical/fuzzy với embedding đa ngôn ngữ E5; trả phim, lý do phù hợp và bộ lọc đang áp dụng.
+- Hiểu một số câu hỏi tiếp: **phim thứ hai**, **phim này**, **chỉ lấy phim đang xem được**, **đổi năm**.
+- Tra metadata, số tập, điểm IMDb/Metacritic và review đã lưu; gợi ý phim tương tự theo metadata.
+- Xử lý lời chào, cảm ơn, tạm biệt và câu hỏi về khả năng của trợ lý trước khi tìm phim.
+- Câu rõ dùng nhánh tra cứu nhanh; câu cần model dùng Qwen. Giao diện ghi đúng chế độ, nguồn và thời gian; có phản hồi câu trả lời.
+- Dữ liệu và quyền được backend kiểm lại. Chatbot không đọc mật khẩu, lịch sử riêng tư của người khác hoặc tự xuất bản phim.
 
-Frontend hiện dùng React/Vite thay lựa chọn Next.js trong thiết kế ban đầu. Redis/SSR chưa triển khai. Trang public, admin và HLS được tách tải theo route; hls.js chỉ tải khi cần adapter JS.
+## Công nghệ và kiến trúc
 
-## Kiến trúc
+| Thành phần | Triển khai hiện tại |
+| --- | --- |
+| Runtime/API | Node.js >=22.12, TypeScript, NestJS 11, Express |
+| Frontend | React 19, React Router, Vite, hls.js, Lucide |
+| Database | PostgreSQL 17, Prisma 7 và pg adapter; baseline/migration bằng SQL |
+| Media | Cloudinary signed upload, H.264/AAC, HLS và CDN |
+| Xử lý nền | RabbitMQ, durable/quorum queues, outbox/inbox, retry/backoff, DLQ |
+| Xác thực | JWT, Argon2id, refresh rotation, phiên server, TOTP/recovery codes |
+| Validation/API docs | class-validator, class-transformer, Swagger/OpenAPI, global exception filter |
+| Chatbot website | Node planner, Python/LangChain, Ollama/Qwen2.5:7b; E5 CPU riêng |
+| Notebook | Google Colab, môi trường Python riêng, Qwen, multilingual E5 và FAISS |
+| Backup | Filesystem cho local; adapter S3 có trong source |
+| Kiểm thử | Supertest, PostgreSQL tạm, RabbitMQ và Chrome/Playwright |
+
+Redis chưa tích hợp. Cache hiện tại không phải cache Redis phân tán. Frontend hiện dùng React/Vite; Next.js/SSR chưa triển khai.
 
 ```mermaid
 flowchart LR
-  Client[Browser / API client] --> API[NestJS API]
+  Browser[Trình duyệt] --> API[NestJS API]
   API --> DB[(PostgreSQL)]
-  Client -->|Signed direct upload| Cloudinary[Cloudinary]
-  API -->|Outbox trong database| DB
-  Worker[Media worker] --> DB
-  Worker <--> MQ[RabbitMQ]
-  Worker -->|Yêu cầu HLS / kiểm đầu ra| Cloudinary
-  Cloudinary -->|Signed webhook| API
-  Worker --> Backup[Backup + SHA-256 verification]
-  API -->|Thông tin phiên và URL phát| Client
-  Cloudinary -->|Manifest và segments qua CDN| Client
+  Browser -->|Upload có chữ ký| CDN[Cloudinary / CDN]
+  CDN -->|Manifest và segment HLS| Browser
+  API -->|Outbox| DB
+  Media[Media worker] <--> MQ[RabbitMQ]
+  Media --> DB
+  Media --> CDN
+  Media --> Backup[Backup và kiểm SHA-256]
+  CDN -->|Webhook có chữ ký| API
+  Chat[Assistant worker] <--> MQ
+  Chat --> API
+  Chat --> Python[Python / Qwen qua Ollama]
+  Python -->|Tools có capability| API
+  API --> E5[E5 CPU private]
 ```
 
-API xử lý xác thực, quyền và trạng thái nghiệp vụ. Video truyền trực tiếp từ Cloudinary CDN đến client; Node.js không proxy toàn bộ segment. RabbitMQ chỉ chuyển thông điệp công việc, không chứa video.
+**Luồng media:** tạo intent → upload trực tiếp → xác minh file → ghi outbox → HLS/backup bất đồng bộ → kiểm playlist/segment và checksum → READY → admin kích hoạt/xuất bản. Node cấp thông tin phiên; video truyền trực tiếp từ CDN đến trình duyệt.
 
-Asset chỉ đủ điều kiện READY khi HLS và backup đã xác minh. Worker không tự xuất bản phim; publication vẫn do admin quyết định.
+**Luồng chatbot:** tạo run có owner/idempotency → outbox/RabbitMQ → worker claim/lease → nhánh nhanh hoặc Qwen → tools đọc dữ liệu → kiểm evidence/phiên bản/quyền → dựng câu trả lời. Browser không gọi trực tiếp Ollama hoặc tự cấp ID nguồn tin cậy.
 
-## Cấu trúc source
+## Cấu trúc dự án
 
 ```text
 apps/
   api/src/
-    controllers/     Route HTTP, DTO binding và Swagger
-    services/        Nghiệp vụ, transaction và kiểm quyền tài nguyên
-    dto/             DTO validation theo nhóm nghiệp vụ
-    filters/         GlobalExceptionFilter
-    exceptions/      Ánh xạ lỗi HTTP, parser, Prisma/PostgreSQL
-    application.ts   Bootstrap HTTP, middleware và Swagger
-    auth.guard.ts    Bearer, session, permission và step-up
-  web/src/           Trang người xem/admin, API client, auth và player
-  worker/src/        Broker, outbox, HLS, backup, webhook relay
+    controllers/       HTTP và Swagger
+    services/          Nghiệp vụ, transaction, ownership
+    dto/               Validation theo nghiệp vụ
+    filters/           Global exception handler
+    exceptions/        Ánh xạ lỗi an toàn
+  web/src/             Giao diện public, admin, player và chatbot
+  worker/src/          HLS, backup, webhook, outbox/broker
+  assistant-worker/    Điều phối chatbot qua RabbitMQ
+  analytics-worker/    Xử lý thống kê lượt xem
+  agent/               Python agent, dịch vụ private, source/test Colab
 packages/
-  database/          Prisma schema và database adapter
-  media/             Cloudinary, HLS verifier, upload helper và backup
-  backend-core/      ApiError và helper dùng chung
-  contracts/         Registry mã lỗi
-  config/            Nạp cấu hình môi trường
-database/            Bootstrap PostgreSQL, grants và kiểm tra SQL
-scripts/             Cấu hình, khởi động local và smoke tools
-tests/               Integration API, auth, viewer, worker và Swagger
+  database/            Prisma schema và database adapter
+  media/               Cloudinary, encoding, HLS verifier, backup
+  assistant/           Intent, search/fuzzy, semantic client, HELP
+  recommendations/     Thuật toán gợi ý
+  contracts/           Hợp đồng, enum và mã lỗi
+  config/              Nạp biến môi trường
+database/              Bootstrap PostgreSQL và kiểm tra SQL
+scripts/               Cấu hình, migration, khởi động, smoke/benchmark
+tests/                 Integration, browser và regression
+notebooks/             movie-agent-colab.ipynb
 docs/
-  api/               Runbook và OpenAPI
-  design/            Thiết kế backend/database, SQL baseline
-  plans/             Kế hoạch hiện hành
+  api/                 Runbook, OpenAPI
+  design/              Thiết kế backend/database/thuật toán và SQL
+  plans/               Kế hoạch sản phẩm và agent
+  testing/             Báo cáo, giới hạn và hướng dẫn nghiệm thu
 ```
-
-## Yêu cầu môi trường
-
-- Windows PowerShell và Git để dùng các script local có sẵn.
-- Node.js >= 22.12 và npm; trên PowerShell dùng `npm.cmd` nếu `npm.ps1` bị chặn.
-- PostgreSQL 17 đang chạy; script mặc định tìm binaries tại `C:\Program Files\PostgreSQL\17\bin`.
-- Docker Desktop đang chạy để dùng RabbitMQ local.
-- Tài khoản Cloudinary riêng để cấu hình và thử upload/HLS.
-- Kết nối Internet cho Cloudinary; script webhook local có thể tải `cloudflared` khi chưa có binary.
-
-Các script `Start-LocalProcess.ps1` và cấu hình backup được thiết kế cho `E:\pj-Flim`. Hướng dẫn dưới dùng đúng vị trí này. Nếu clone nơi khác, cần điều chỉnh các đường dẫn cố định trong script/config trước khi dùng chúng.
 
 ## Cài đặt lần đầu
 
-### 1. Lấy source và cài dependency
+### 1. Chuẩn bị
 
-Trên máy mới, khi thư mục đích chưa tồn tại:
+- Windows PowerShell, Git, Node.js >=22.12 và npm.
+- PostgreSQL 17 đang chạy. Script mặc định tìm binary trong `C:\Program Files\PostgreSQL\17\bin`.
+- Docker Desktop với Linux containers/WSL2 để chạy RabbitMQ và các dịch vụ AI.
+- Tài khoản Cloudinary cho upload/video; OMDb/TMDB là cấu hình tùy chọn cho nguồn điểm/review.
+- Qwen GPU local cần GPU NVIDIA mà Docker truy cập được. Model và dependency được tải riêng, không nằm trong Git.
+
+Các script khởi động local hiện hướng tới **E:\pj-Flim**. Clone sang vị trí khác cần điều chỉnh đường dẫn cố định trong script/config.
 
 ```powershell
 git clone https://github.com/dinhtung2722005/project_flim.git E:\pj-Flim
@@ -158,404 +151,248 @@ Set-Location E:\pj-Flim
 npm.cmd ci
 ```
 
-Nếu đã có source ở `E:\pj-Flim`, không clone chồng lên thư mục đó.
+Nếu thư mục đã có source, dùng repository hiện tại thay vì clone chồng.
 
-### 2. Khởi tạo PostgreSQL
-
-Đảm bảo PostgreSQL đang chạy rồi thực hiện:
+### 2. Khởi tạo database và cấu hình
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\database\Initialize-Database.ps1
-```
-
-Script hỏi mật khẩu quản trị bằng prompt ẩn, tạo database `pj_flim`, schema `movie`, tài khoản owner/API/worker và sinh `.env.database.local`. Mật khẩu runtime được sinh ngẫu nhiên; repository không chứa mật khẩu PostgreSQL mặc định.
-
-Nếu PostgreSQL ở vị trí khác, truyền `-PostgresBin`; có thể cấu hình `-DatabaseHost`, `-DatabasePort`, `-AdminUser`. Script từ chối ghi đè database/role trùng tên không có hồ sơ local của dự án. Xem [database runbook](database/README.md).
-
-### 3. Sinh khóa API và Prisma Client
-
-```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File database/Initialize-Database.ps1
 npm.cmd run api:configure
-$env:PJ_FLIM_APPLY_RECOMMENDATIONS='true'
-npm.cmd run db:recommendations
-Remove-Item Env:PJ_FLIM_APPLY_RECOMMENDATIONS
-npm.cmd run db:generate
 npm.cmd run worker:configure
 ```
 
-`api:configure` sinh `.env.api.local` với các khóa ngẫu nhiên; không ghi đè file đã tồn tại. `worker:configure` sinh `.env.worker.local` và credential RabbitMQ trong `.local/rabbitmq/bootstrap.env`.
+Bootstrap hỏi mật khẩu PostgreSQL bằng prompt ẩn, tạo database `pj_flim`, schema `movie` và tài khoản runtime riêng. File sinh ra được Git bỏ qua; không có mật khẩu mặc định dùng chung.
 
-Đối chiếu với `.env.api.example`, `.env.database.example`, `.env.worker.example`. Đây là file mẫu, không phải credential để dùng trực tiếp.
+Áp dụng các migration bổ sung theo thứ tự sau trên database của dự án:
 
-### 4. Cấu hình Cloudinary
-
-Điền các biến sau trong `.env.api.local` bằng thông tin tài khoản của bạn:
-
-```dotenv
-CLOUDINARY_CLOUD_NAME=YOUR_CLOUD_NAME
-CLOUDINARY_API_KEY=YOUR_API_KEY
-CLOUDINARY_API_SECRET=YOUR_API_SECRET
-CLOUDINARY_UPLOAD_PRESET=pj_flim_video_signed
-CLOUDINARY_STREAMING_PROFILE=hd
-CLOUDINARY_MAX_VIDEO_BYTES=104857600
+```powershell
+$migrationSteps = @(
+  @{ Flag = 'PJ_FLIM_APPLY_RECOMMENDATIONS'; Script = 'db:recommendations' },
+  @{ Flag = 'PJ_FLIM_APPLY_ASSISTANT'; Script = 'db:assistant' },
+  @{ Flag = 'PJ_FLIM_APPLY_REVIEWS'; Script = 'db:reviews' },
+  @{ Flag = 'PJ_FLIM_APPLY_VIEWER_REVIEWS'; Script = 'db:viewer-reviews' },
+  @{ Flag = 'PJ_FLIM_APPLY_VIEWS'; Script = 'db:views' },
+  @{ Flag = 'PJ_FLIM_APPLY_ADMIN_ADVANCED'; Script = 'db:admin-advanced' },
+  @{ Flag = 'PJ_FLIM_APPLY_CATALOG_BATCHES'; Script = 'db:catalog-batches' }
+)
+foreach ($step in $migrationSteps) {
+  Set-Item -Path ("Env:" + $step.Flag) -Value 'true'
+  try {
+    npm.cmd run $step.Script
+    if ($LASTEXITCODE -ne 0) { throw ("Migration failed: " + $step.Script) }
+  } finally {
+    Remove-Item -LiteralPath ("Env:" + $step.Flag)
+  }
+}
+npm.cmd run db:generate
+npm.cmd run analytics:configure
 ```
 
-Kiểm tra kết nối/preset/profile:
+Không dùng `prisma db push` để thay thế baseline/grants. Đọc [database runbook](database/README.md) trước khi thay đổi database đã có dữ liệu.
+
+### 3. Các file môi trường
+
+| File local | Nội dung |
+| --- | --- |
+| .env.database.local | DATABASE_URL, WORKER_DATABASE_URL, MIGRATION_DATABASE_URL |
+| .env.api.local | JWT/MFA/cursor keys, API, Cloudinary, OMDb/TMDB |
+| .env.worker.local | RabbitMQ, backup và callback |
+| .env.analytics.local | Khóa băm và queue thống kê |
+| .env.assistant.local | Engine, service/worker secrets, model và semantic flags |
+| .env.catalog-images.local | Kho ảnh riêng khi dùng tính năng ảnh bìa tương ứng |
+
+Tham khảo các file `.env.*.example`. Chỉ commit cấu hình mẫu. Không đưa secret vào biến `VITE_`, README, notebook hoặc bundle frontend. Không in toàn bộ file môi trường để chia sẻ khi chẩn đoán.
+
+Cloudinary dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, preset/profile và giới hạn upload theo [runbook](docs/api/cloudinary-upload.md). Sau khi điền thông tin riêng:
 
 ```powershell
 npm.cmd run cloudinary:configure
 ```
 
-Lệnh có thể tạo signed upload preset riêng nếu chưa có; không ghi đè preset hiện có. Giới hạn file và khả năng HLS còn phụ thuộc tài khoản Cloudinary thực tế.
+Nguồn điểm dùng `OMDB_API_KEY`; nội dung review dùng `TMDB_API_READ_TOKEN`. OMDb không cung cấp danh sách bài review. Backend cần xác minh mapping tên/năm/loại phim trước khi hiển thị điểm nguồn ngoài.
 
-### 5. Chọn chính sách đăng nhập API local
-
-Để dùng email/mật khẩu mà không nhập MFA trên môi trường local:
-
-```dotenv
-AUTH_MFA_REQUIRED=false
-```
-
-Đặt trong `.env.api.local`. Mặc định cấu hình mới là `true`; production luôn yêu cầu MFA. Swagger local mở trực tiếp và không phụ thuộc cờ này.
-
-### 6. Tạo tài khoản quản trị
+### 4. Tài khoản quản trị và demo
 
 ```powershell
 npm.cmd run admin:bootstrap
 ```
 
-Email mặc định là `admin@pj-flim.local`; mật khẩu, thông tin thiết lập MFA và recovery codes được sinh riêng trên mỗi máy, lưu tại `.local/api/bootstrap-admin.json`. File này không được commit. Chạy lại bootstrap không tự đổi mật khẩu/MFA của tài khoản đã tồn tại.
+Thông tin admin đầu tiên nằm trong **.local/api/bootstrap-admin.json** trên máy đã bootstrap. Không công bố email/mật khẩu local trong repository. Tài khoản demo có thể tạo tại trang Đăng ký; database/video/poster runtime không được đóng gói cùng source.
+
+Local có thể dùng `AUTH_MFA_REQUIRED=false` theo cấu hình phát triển. Production vẫn yêu cầu chính sách MFA; bỏ đăng nhập trang Swagger không bỏ xác thực API admin.
 
 ## Chạy dự án
 
-Thống kê lượt xem cần worker riêng sau khi cấu hình/migration theo [runbook](docs/api/view-statistics.md): chạy thêm `npm.cmd run analytics:worker` trong terminal riêng, hoặc dùng `Start-LocalProcess.ps1 -Service analytics` sau build. API vẫn phục vụ video khi analytics tạm ngừng; số liệu chờ xử lý sẽ cập nhật sau.
-
-
-### Giao diện người dùng và admin
+### API và frontend
 
 ```powershell
 Set-Location E:\pj-Flim
 npm.cmd run build:all
-npm.cmd start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-LocalProcess.ps1 -Service api
 ```
 
-Trang người xem: http://localhost:3000; admin: http://localhost:3000/admin. Không mở process API thứ hai nếu cổng 3000 đã chạy. Để hot reload dùng thêm `npm.cmd run web:dev` tại cổng 3002. Cấu hình public, màn hình và kiểm thử: [docs/frontend.md](docs/frontend.md). Upload mới cần worker/broker/webhook theo phần media bên dưới.
+Mở http://localhost:3000. API phục vụ frontend đã build trong `dist/web`. Chế độ phát triển có thể chạy `npm.cmd run dev` và `npm.cmd run web:dev` ở hai terminal riêng; tránh chạy hai API cùng cổng.
 
-Sao chép .env.web.example thành .env.web.local và điền VITE_CLOUDINARY_CLOUD_NAME nếu dùng ảnh Cloudinary; không đưa API secret vào biến frontend.
-
-### Chỉ chạy API
+### Upload, webhook, HLS và backup local
 
 ```powershell
-Set-Location E:\pj-Flim
-npm.cmd run dev
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-MediaLocal.ps1
 ```
 
-Hoặc chạy bản build:
+Script cấu hình worker, khởi động RabbitMQ, build, relay, tunnel webhook tạm, API và media worker. Cần mạng và Cloudinary đã cấu hình. Nếu tunnel đổi URL phải cập nhật/restart đúng dịch vụ. Backup local nằm trong `.local/backups`; S3/URL webhook cố định cần cấu hình triển khai riêng.
+
+### Thống kê lượt xem
+
+Sau khi RabbitMQ và API sẵn sàng:
 
 ```powershell
-npm.cmd run build
-npm.cmd start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-LocalProcess.ps1 -Service analytics
 ```
 
-Chỉ chạy một process API trên cổng 3000. Cách này chưa khởi động worker, broker hoặc tunnel.
+Lượt xem được tính từ sự kiện phát đủ điều kiện, khử trùng theo chính sách định danh/phim/ngày UTC; mở trang chi tiết không tự tăng lượt xem. Admin có báo cáo 7/30/90 ngày và CSV. Xem [thuật toán và vận hành](docs/api/view-statistics.md).
 
-### Chạy đầy đủ media local
+## Chatbot local và Google Colab
 
-Mở Docker Desktop trước, đợi Engine sẵn sàng, sau đó:
+### Website: Qwen và tìm kiếm ngữ nghĩa
 
 ```powershell
-Set-Location E:\pj-Flim
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-MediaLocal.ps1
+npm.cmd run assistant:configure
+npm.cmd run assistant:model:setup
+npm.cmd run assistant:semantic:setup
+npm.cmd run assistant:start:local
 ```
 
-Script cấu hình worker, bật container RabbitMQ của dự án, build, chạy webhook relay/tunnel, API và worker dưới cửa sổ ẩn. URL webhook tạm được ghi vào `.env.worker.local`; API/worker được khởi động sau khi cập nhật URL.
+- Setup model tải Ollama và Qwen2.5:7b Q4_K_M khoảng 4,7 GB, kiểm tiếng Việt/tool/JSON trước khi bật OLLAMA.
+- Semantic setup cài dependency CPU và multilingual E5, bật nhánh tìm kiếm nhanh/ngữ nghĩa. E5 website dùng exact scoring/cache, chưa có ANN index bền.
+- Khởi động lần sau chỉ cần `assistant:start:local`; trọng số đã có được dùng lại.
+- Python gateway chỉ bind loopback 8010, E5 8011; Ollama nằm trong Docker network riêng, không publish 11434.
+- Nhánh nhanh có engine CATALOG. Nhánh Qwen giữ engine OLLAMA, không âm thầm đổi chế độ để che lỗi.
+- Lời chào như **hi** trả chào đúng và giữ ngữ cảnh tìm phim; tên phim **Hello** hoặc **"Hi"** trong yêu cầu tìm rõ vẫn được tìm.
+- Giới hạn local: 4 model calls, 6 tools, 120 giây/run, tối đa 5 lượt ngữ cảnh; có rate limit và ownership. Không phải dịch vụ AI production nhiều người dùng.
 
-| Dịch vụ             | Địa chỉ local                          |
-| ------------------- | -------------------------------------- |
-| Swagger UI          | http://localhost:3000/api/docs         |
-| OpenAPI JSON        | http://localhost:3000/api/openapi.json |
-| Health/database     | http://localhost:3000/api/v1/health    |
-| Danh mục phim       | http://localhost:3000/api/v1/titles    |
-| RabbitMQ AMQP       | 127.0.0.1:5672                         |
-| RabbitMQ Management | http://127.0.0.1:15672                 |
-| Webhook relay       | 127.0.0.1:3001                         |
+Nếu chỉ cần catalog/FAQ, chạy cấu hình CATALOG theo [runbook](docs/api/assistant-local-model.md); không bắt buộc tải Qwen/E5. Các lựa chọn fast/semantic đặt trong `.env.assistant.local`, cần restart sau khi thay đổi.
 
-RabbitMQ dùng user/vhost riêng do cấu hình local sinh; không có mật khẩu broker cố định trong README. Relay chỉ chuyển tiếp POST `/api/v1/webhooks/cloudinary`, không mở API admin ra tunnel.
+### Google Colab: thử nghiệm độc lập
 
-## Swagger và xác thực
+Mở [notebook trên Colab](https://colab.research.google.com/github/dinhtung2722005/project_flim/blob/main/notebooks/movie-agent-colab.ipynb), chọn GPU rồi chạy lần lượt các cell.
 
-Swagger local **không yêu cầu đăng nhập**. GET `/api/docs-login` cũ chỉ chuyển hướng sang `/api/docs`; form login và endpoint `/api/docs-session` đã được bỏ.
+1. Giữ `USE_DEMO=True` cho lần thử đầu.
+2. Chuẩn bị môi trường riêng; kiểm Ollama/Qwen, tool calling và JSON.
+3. Nạp catalog demo hoặc snapshot metadata được phép dùng; tạo embedding/index.
+4. Hỏi agent ở cell8; chạy bộ kiểm tra/report ở cell9.
+5. Cell10 lưu checkpoint; đặt `DOWNLOAD_REPORT=True` để tải runtime-report.json.
+6. Kiểm report đã tải bằng `npm.cmd run agent:acceptance -- "C:\\duong-dan\\runtime-report.json"`.
 
-Đọc tài liệu không cấp quyền gọi API. Để thử endpoint được bảo vệ:
+Notebook nhúng source, không cần đưa key vào GitHub. Colab không truy cập trực tiếp localhost trên máy PC và không làm backend website thường trực. Report/demo check không thay thế nghiệm thu chất lượng, GPU thực tế, reset và quyền dữ liệu nguồn ngoài.
 
-1. Mở POST `/api/v1/auth/sessions` trong Swagger và gửi email/mật khẩu admin của máy bạn.
-2. Local có `AUTH_MFA_REQUIRED=false`: lấy `accessToken` trong phản hồi ACTIVE. Nếu bật MFA, hoàn tất challenge để nhận token.
-3. Nhấn **Authorize**, dán access token rồi dùng **Try it out**.
-4. API vẫn kiểm Bearer, phiên còn hiệu lực, permission và ownership. Token hết hạn cần refresh hoặc đăng nhập lại.
+Xem [agent README](apps/agent/README.md) và [hướng dẫn nghiệm thu](docs/testing/colab-acceptance-2026-11-25.md).
 
-`persistAuthorization=false`: Swagger không lưu token qua reload. `SWAGGER_ENABLED=false` hoặc `NODE_ENV=production` sẽ không mount UI, spec, assets và redirect cũ.
+## Thiết kế database và API
 
-## Database
+Snapshot hiện tại: **59 bảng**, **126 operation/98 path OpenAPI**, **19 permission**. Số liệu thể hiện hợp đồng hiện có, không phải toàn bộ roadmap đã hoàn tất.
 
-| Thành phần      | Mặc định                              |
-| --------------- | ------------------------------------- |
-| Database/schema | `pj_flim` / `movie`                   |
-| Số bảng         | 52                                    |
-| Owner           | `pj_flim_owner`                       |
-| API runtime     | `pj_flim_api`, nhóm `movie_api`       |
-| Worker runtime  | `pj_flim_worker`, nhóm `movie_worker` |
-| RBAC ứng dụng   | 5 role, 18 permission, 44 liên kết    |
+| Nhóm dữ liệu | Trách nhiệm |
+| --- | --- |
+| User, role, permission, session/token | Xác thực, refresh/revocation, RBAC và ownership |
+| Title, season, episode, genre, people/credits | Catalog, đoàn phim và xuất bản |
+| Upload, asset, attempt, HLS, backup | Trạng thái media, phiên bản và verification |
+| Playback, telemetry, progress, watchlist | Phát video, lịch sử, xem tiếp và thư viện |
+| Recommendation preferences/feedback/snapshots | Cá nhân hóa opt-in và feed riêng tư |
+| Ratings/reviews và nguồn ngoài | Mapping/cache điểm, đánh giá cộng đồng, moderation |
+| View events/aggregates | Khử trùng và thống kê lượt xem |
+| Assistant runs/steps | Hỏi đáp theo owner, lease, bằng chứng và feedback |
+| Audit, outbox/inbox/jobs, catalog batches | Nhật ký, công việc bền và biên nhận thao tác |
 
-SQL baseline, constraints và grants là nguồn khởi tạo hiện tại; Prisma dùng để truy cập/introspect/generate client. **Chưa có Prisma Migrate baseline**. Không dùng `prisma db push` hoặc chạy lại CREATE TABLE trên database có dữ liệu để đồng bộ tùy ý.
+Schema ở [Prisma](packages/database/prisma/schema.prisma) và [SQL](docs/design/sql). Các migration bổ sung không thay thế SQL baseline hoặc quyền tài khoản runtime.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\database\Test-Database.ps1
-```
+REST API có prefix `/api/v1`. DTO/controller/service tách theo nghiệp vụ; collection dùng cursor, bigint trả chuỗi, mutation cần ETag/If-Match hoặc Idempotency-Key theo hợp đồng endpoint.
 
-Các nhóm bảng gồm tài khoản/phiên/MFA, catalog/phim/mùa/tập, media/upload/attempt/backup, playback/progress/events, thư viện cá nhân, reports, audit, operations và outbox/inbox. Xem [thiết kế database và ERD](docs/design/movie-database-design.md).
+Swagger local mở trực tiếp khi `SWAGGER_ENABLED=true` và không phải production; API được bảo vệ vẫn cần Bearer token qua **Authorize**. Health: http://localhost:3000/api/v1/health.
 
-## Luồng upload và phát video
+Lỗi trả `application/problem+json` với `code`, `status`, `requestId`, `retryable` và field errors an toàn. Ví dụ mã thường gặp: AUTH_FORBIDDEN, RESOURCE_NOT_FOUND, VALIDATION_FAILED, AGENT_CONTEXT_CHANGED. Không trả stack/secret hoặc tự retry mọi POST.
 
-1. Admin tạo phim/mùa/tập và yêu cầu upload intent có chữ ký.
-2. Client upload trực tiếp lên Cloudinary; API xác minh nguồn đúng intent, file, owner và episode.
-3. API ghi operation/outbox trong PostgreSQL; publisher đưa thông điệp sang RabbitMQ.
-4. Worker yêu cầu tạo HLS bất đồng bộ và nhận/đối soát webhook đã kiểm chữ ký.
-5. Worker xác minh manifest/rendition/segment, backup nguồn dạng stream và kiểm SHA-256/read-back.
-6. Chỉ đánh dấu asset READY khi HLS và backup đủ điều kiện; admin chọn asset/xuất bản theo quyền.
-7. Người xem tạo playback session; API kiểm publication/quyền và cấp thông tin phát.
-8. Player tương lai tải HLS trực tiếp Cloudinary CDN và gửi progress/telemetry về API.
-
-Queue có durable/quorum, publisher confirms, manual ACK, retry/backoff, DLQ và lease/fencing. Outbox/inbox giúp khôi phục sau gián đoạn và xử lý webhook lặp an toàn.
-
-Signed CDN URL hiện **không tự hết hạn theo phiên API**. `PLAYBACK_ALLOW_NON_EXPIRING_URLS=true` chỉ chấp nhận giới hạn này, không tạo TTL hoặc thu hồi URL CDN. Production mặc định giữ guard khi chưa chấp nhận rõ chính sách.
-
-## Quy ước API và lỗi
-
-- Tiền tố REST: `/api/v1`; UUID cho path identifier.
-- DTO input tách khỏi controller/service; validation toàn cục và từ chối field ngoài DTO.
-- JSON camelCase; bigint trả chuỗi; collection dùng `data/page` và cursor có ràng buộc scope/query.
-- Mutation admin dùng audit, ETag/If-Match hoặc Idempotency-Key theo hợp đồng từng operation.
-- GlobalExceptionFilter trả `application/problem+json`; không gửi raw SQL, stack hoặc credential.
-
-Ví dụ lỗi:
-
-```json
-{
-  "type": "urn:pj-flim:problem:validation-failed",
-  "title": "VALIDATION FAILED",
-  "status": 422,
-  "code": "VALIDATION_FAILED",
-  "detail": "Request validation failed.",
-  "instance": "/api/v1/users",
-  "requestId": "00000000-0000-4000-8000-000000000000",
-  "retryable": false,
-  "errors": [
-    {
-      "location": "body",
-      "pointer": "/email",
-      "code": "FIELD_INVALID_FORMAT",
-      "message": "email must be an email"
-    }
-  ]
-}
-```
-
-Registry có 81 mã lỗi; xem [exception handling](docs/api/exception-handling.md) và [OpenAPI](docs/api/openapi.json). `retryable` không đồng nghĩa được retry POST tùy ý.
+Xem [OpenAPI JSON](docs/api/openapi.json), [API runbook](docs/api/README.md) và [global exception handler](docs/api/exception-handling.md).
 
 ## Kiểm thử
 
-Kết quả full-stack ngày13/11/2026: **1.227 kiểm tra đạt** (76 browser, có RabbitMQ/PostgreSQL), **17 bước phát video Cloudinary thật** và đọc lại/checksum backup của2asset. Đã sửa lỗi dọn phiên khi đăng xuất và script Docker/RabbitMQ khởi động lạnh. Xem [báo cáo và giới hạn](docs/testing/full-stack-2026-11-13.md).
-
-
 ```powershell
-npm.cmd run typecheck
-npm.cmd run build
-npm.cmd run openapi:export
+npm.cmd run build:all
+npm.cmd run test:assistant:search
+npm.cmd run test:catalog:metadata
+node.exe --test tests/cloudinary-image.test.mjs
+npm.cmd run test:agent:export
+npm.cmd run test:agent:acceptance
 ```
 
-Integration cần quyền tạo database tạm. Cung cấp mật khẩu quản trị PostgreSQL qua biến môi trường tiến trình `PJ_FLIM_TEST_ADMIN_PASSWORD`, không lưu trong source hoặc README. Ví dụ nhập bằng prompt ẩn trên PowerShell:
+Integration cần PostgreSQL và credential test qua biến môi trường tiến trình `PJ_FLIM_TEST_ADMIN_PASSWORD`; tạo database fixture dùng một lần. Không đưa giá trị vào source. RabbitMQ/Chrome phải có khi bật E2E/worker:
 
 ```powershell
-$testCredential = Get-Credential -UserName postgres -Message 'PostgreSQL test administrator'
-$env:PJ_FLIM_TEST_ADMIN_USER = $testCredential.UserName
-$env:PJ_FLIM_TEST_ADMIN_PASSWORD = $testCredential.GetNetworkCredential().Password
-$env:PJ_FLIM_TEST_WORKER = 'true'
-try {
-    npm.cmd run test:integration
-} finally {
-    Remove-Item Env:\PJ_FLIM_TEST_ADMIN_USER -ErrorAction SilentlyContinue
-    Remove-Item Env:\PJ_FLIM_TEST_ADMIN_PASSWORD -ErrorAction SilentlyContinue
-    Remove-Item Env:\PJ_FLIM_TEST_WORKER -ErrorAction SilentlyContinue
-    Remove-Variable testCredential -ErrorAction SilentlyContinue
-}
+npm.cmd run test:integration
+npm.cmd run test:assistant
+npm.cmd run test:web
+npm.cmd run rabbitmq:smoke
 ```
 
-Muốn bao gồm worker, RabbitMQ phải hoạt động và cấu hình worker đã sinh. Nếu không bật `PJ_FLIM_TEST_WORKER=true`, báo cáo không bao gồm kiểm thử worker.
+Các nhóm độc lập: `test:reviews`, `test:ratings`, `test:viewer-reviews`, `test:views`, `test:admin-advanced`, `test:catalog-batches`, `test:encoding`, `test:recommendations`. Live Cloudinary/streaming smoke có điều kiện riêng, không phải unit test.
 
-Bộ integration tạo `pj_flim_test_<random>` riêng và topology broker thử riêng, không dùng `pj_flim` hoặc phim thật làm fixture. Database tạm do test tạo được dọn sau khi chạy. Báo cáo nằm tại `.local/api/integration-result.json`.
+Bằng chứng gần nhất được ghi theo phạm vi, không cộng thành một lần chạy:
 
-Kết quả gần nhất ngày 11/11/2026: **1.198 assertion/kiểm tra đạt**, có RabbitMQ và 53 browser checks Chrome; gồm 509 exception, 194 viewer, 42 MFA/local và 40 Swagger. Các nhóm này nằm trong tổng số, không phải toàn bộ danh sách test. Chrome headless cũng đã render 87 operation Swagger không có form login. Đây là bằng chứng local, chưa thay cho kiểm thử player/thiết bị/tải production.
+| Phạm vi | Kết quả đã ghi nhận |
+| --- | --- |
+| Metadata catalog và hồi quy API | 2.833 checks trên database tạm, gồm 50 metadata-catalog/275 frontend/1.099 auth-security |
+| Chatbot sau sửa lời chào | 177 logic và 733 API/E2E, gồm 240 search-v2/50 E2E |
+| Website thật sau sửa lời chào | 7 lượt Chrome thành công, giữ ordinal/refinement, 0 pageerror, mobile390px không tràn |
+| Python agent | 199 tests:197 đạt,2 skip widget tùy chọn; unit fixtures |
+| Qwen local trước bản sửa lời chào | Có kiểm API/model thật; lời chào mới dùng CATALOG, không gọi đó là inference |
+| Benchmark search | 200 biến thể curated/synthetic, top5 97,5%; chưa phải đánh giá người dùng thực |
 
-Kết quả bổ sung 13/11/2026: [gợi ý content-v1](docs/testing/recommendations-2026-11-13.md) qua 2.309 checks backend/worker (141 recommendation, trong đó 23 thuật toán), frontend-only 227 (24 recommendation), DB tạm riêng. Đây là kiểm tra chức năng, chưa đo uplift hoặc độ chính xác trên người dùng thật.
+Report chi tiết: [search v2](docs/testing/assistant-search-v2-2026-12-03.md), [metadata](docs/api/metadata-catalog.md), [model local](docs/api/assistant-local-model.md). Notebook sạch output/source-check không đồng nghĩa đã chạy lại Colab.
 
-## Lệnh thường dùng
+## Khắc phục lỗi
 
-| Lệnh                                      | Mục đích                                 |
-| ----------------------------------------- | ---------------------------------------- |
-| `npm.cmd run dev`                         | API bằng ts-node                         |
-| `npm.cmd run build` / `npm.cmd start`     | Build và chạy API đã biên dịch           |
-| `npm.cmd run typecheck`                   | Kiểm TypeScript, không emit              |
-| `npm.cmd run db:generate`                 | Sinh Prisma Client                       |
-| `npm.cmd run db:introspect`               | Introspect database hiện có              |
-| `npm.cmd run api:configure`               | Sinh cấu hình/khóa API local             |
-| `npm.cmd run admin:bootstrap`             | Tạo SUPER_ADMIN local nếu chưa có        |
-| `npm.cmd run rabbitmq:smoke`              | Kiểm broker local bằng topology thử riêng |
-| `npm.cmd run worker:configure`            | Sinh cấu hình worker/broker local        |
-| `npm.cmd run worker:dev` / `worker:start` | Chạy worker riêng, cần broker/config     |
-| `npm.cmd run cloudinary:configure`        | Kiểm tài khoản/preset/profile Cloudinary |
-| `npm.cmd run openapi:export`              | Xuất spec từ controller/DTO              |
-| `npm.cmd run web:dev`                     | Frontend hot reload, cổng 3002           |
-| `npm.cmd run build:all`                   | Build cả API và web                      |
-| `npm.cmd run test:web`                    | Kiểm thử Chrome/API trên PostgreSQL tạm  |
-| `npm.cmd run test:integration`            | Kiểm thử trên PostgreSQL tạm             |
-| `npm.cmd run format`                      | Định dạng source bằng Prettier           |
+| Hiện tượng | Kiểm tra |
+| --- | --- |
+| Giao diện cũ hoặc hi không chào đúng | Build lại, restart API, Ctrl+F5 rồi Cuộc trò chuyện mới |
+| Không thấy phim | Kiểm publication; DRAFT/UNPUBLISHED/ARCHIVED vẫn ẩn |
+| Có phim nhưng không xem được | Chưa có video là hợp lệ; playback chỉ cấp cho tập/asset HLS và backup đã xác minh |
+| Upload/HLS đứng | Kiểm media worker, RabbitMQ, callback/tunnel và operation; xem runbook media |
+| Video tải chậm/lỗi | Thử Tự động/mức thấp, phục hồi hoặc Đổi cách phát khi có; không phải nguồn nào cũng chọn rendition thủ công |
+| Thiếu điểm/review | Kiểm key, mapping, cache và trạng thái nguồn; chưa có dữ liệu không được tự điền điểm |
+| Chatbot QUEUED | Kiểm API outbox dispatcher, RabbitMQ và assistant worker |
+| AGENT_MODEL_UNAVAILABLE | Kiểm Docker/model và private health8010; E5 riêng8011, không public dịch vụ để chữa lỗi |
+| Phim thứ hai mất ngữ cảnh | Chọn danh sách hiện tại; nếu quá giới hạn lượt hoặc nội dung bị ẩn, bắt đầu cuộc trò chuyện mới |
+| Colab báo lỗi cài đặt/pip | Xem hướng dẫn recovery trong docs/testing; không cài đè NumPy kernel để thử ngẫu nhiên |
+| Không biết tài khoản admin | Dùng admin:bootstrap và file local được sinh; không có mật khẩu công khai mặc định |
 
-`cloudinary:smoke`, `worker:smoke`, `playback:smoke` dùng để nghiệm thu media với cấu hình/dữ liệu phù hợp. Đọc runbook trước khi chạy: chúng có thể dùng tài khoản Cloudinary, dung lượng và asset thử thật, không phải unit test thuần.
+Log/runtime nằm dưới `.local/`. Khi chia sẻ lỗi chỉ gửi phần đã bỏ token, password và URL có credential.
 
-## Khắc phục lỗi local
+## Giới hạn và phát triển tiếp
 
-| Triệu chứng                            | Kiểm tra/cách xử lý                                                                                              |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Không vào được cổng 3000               | Kiểm PostgreSQL, chạy API và đọc `.local/api/server.stderr.log`; chỉ khởi động một API trên cổng này             |
-| Swagger vẫn hiện form cũ               | Mở trực tiếp `/api/docs`; bản hiện hành không có form login. GET `/api/docs-login` chỉ redirect                  |
-| Try it out trả 401                     | Lấy access token từ API login và nhập Authorize; xem tài liệu không tự cấp token                                 |
-| API admin trả 403                      | Kiểm role/permission, tài nguyên, MFA policy và step-up; không chỉ nhìn JWT còn hạn                              |
-| RabbitMQ không kết nối                 | Mở Docker Desktop, đợi Engine sẵn sàng rồi chạy script; không xóa volume để sửa credential                       |
-| Script dừng ở docker info              | Trên một số phiên PowerShell, stderr của Docker khi Engine chưa mở làm script dừng; mở Docker trước rồi chạy lại |
-| Upload thành công nhưng chưa phát được | Kiểm attempt HLS, webhook, backup VERIFIED và publication; không tự gán READY                                    |
-| File vượt giới hạn                     | Đối chiếu giới hạn ứng dụng và giới hạn tài khoản Cloudinary; preset không nâng quota tài khoản                  |
-| Email không đến hộp thư thật           | Local mặc định lưu riêng trong `.local/mail`; SMTP adapter chưa nghiệm thu gửi thật                              |
-| Prisma/database lệch baseline          | Đọc runbook và tạo migration phù hợp; không xóa dữ liệu hoặc dùng db push để ép khớp                             |
+- Chưa nghiệm thu tải/HA/production, backup restore drill đầy đủ, S3/SMTP thật và webhook URL cố định.
+- URL Cloudinary có chữ ký hiện không có TTL CDN tương ứng với thời hạn phiên API. Đóng phiên chặn API/telemetry nhưng không thu hồi ngay URL đã cấp; chưa DRM.
+- H.264/AAC có nhiều mức theo nguồn; chưa per-title/VMAF/HDR/HEVC/AV1/DASH.
+- Search E5 hiện scan tập eligible và cache exact scoring; cần ANN/index bền, indexing worker và benchmark catalog lớn.
+- Chatbot xã giao dùng mẫu giới hạn; chưa bảo đảm hiểu mọi câu tự nhiên, chưa search web production hoặc tự học từ feedback.
+- Chưa cá nhân hóa chatbot bằng lịch sử riêng tư, neural reranker hoặc tự tóm tắt toàn bộ review. Review body không được gửi model.
+- Gợi ý hiện là content-based; collaborative filtering/A-B testing và đánh giá người dùng thật còn trong roadmap.
+- Redis, SSR và dịch vụ Colab luôn bật chưa có. Không dùng Colab free làm máy chủ thường trực.
+- Điểm/review/ảnh cần cấu hình và quyền nguồn phù hợp; repository không kèm phim, trọng số model hoặc credential của môi trường đang chạy.
 
-Redis hiện chưa có client/cấu hình/container trong dự án; phần Redis trong plan là dự kiến. Báo cáo kiểm thử broker riêng không chứng minh worker xử lý phim đang chạy: kiểm consumer và tiến trình worker khi vận hành.
+## Tài liệu
 
-Log/process record ở `.local/api` và `.local/worker`; backup/email local không được phục vụ như static files.
+| Chủ đề | Đường dẫn |
+| --- | --- |
+| Plan sản phẩm | [Kế hoạch chính](docs/plans/movie-streaming-platform-plan.md) |
+| Backend/database | [Thiết kế](docs/design), [Database runbook](database/README.md) |
+| Frontend | [Giao diện và client](docs/frontend.md) |
+| REST/Swagger | [API](docs/api/README.md), [OpenAPI](docs/api/openapi.json) |
+| Streaming/worker | [Thuật toán streaming](docs/design/streaming-algorithms.md), [Viewer API](docs/api/viewer-api.md), [HLS/backup/webhook](docs/api/media-worker.md) |
+| Nén đa độ phân giải | [Encoding](docs/api/encoding.md) |
+| Metadata chưa có video | [Publication và playback gate](docs/api/metadata-catalog.md) |
+| Điểm và review | [OMDb](docs/api/ratings.md), [TMDB](docs/api/reviews.md), [Viewer reviews](docs/api/viewer-reviews.md) |
+| Admin mở rộng | [Moderation/health/CSV](docs/api/admin-advanced.md), [Bulk catalog](docs/api/catalog-batches.md) |
+| Gợi ý/lượt xem | [Recommendations](docs/api/recommendations.md), [View statistics](docs/api/view-statistics.md) |
+| Chatbot | [API](docs/api/assistant.md), [Qwen local](docs/api/assistant-local-model.md), [Search v2](docs/api/assistant-search-v2.md) |
+| Colab | [Notebook](notebooks/movie-agent-colab.ipynb), [Source/hướng dẫn](apps/agent/README.md), [Nghiệm thu](docs/testing/colab-acceptance-2026-11-25.md) |
 
-## Giới hạn và việc tiếp theo
-
-Thanh tìm phim đã có [live search](docs/testing/live-search-2026-11-13.md): gõ từ 2 ký tự hiện tối đa 6 gợi ý sau 300 ms, chọn bằng chuột/bàn phím, có loading/lỗi/thử lại và giữ bộ lọc. Bản mới đã build và phục vụ ở localhost:3000; frontend-only 202 kiểm tra đạt (54 live search), không đổi API/database.
-
-Đã có [nghiên cứu nguồn điểm/review IMDb, Metacritic, TMDB và các web khác](docs/design/external-ratings-reviews-research.md), dùng ba agent; EXT02/03/05/07/08 đã có phần triển khai OMDb/TMDB; nguồn/policy/worker đầy đủ còn IN_PROGRESS hoặc NOT_STARTED theo plan hiện hành. Có endpoints/license gates, matching phim/mùa/tập, worker/agent và attribution/purge. Chưa nghiệm thu nguồn live, đăng ký dịch vụ hoặc có quyền feed trả phí.
-
-Đã bổ sung [nghiên cứu mã hóa, nén và đa độ phân giải](docs/plans/movie-streaming-platform-plan.md#67-nghiên-cứu-mã-hóa-nén-và-tạo-nhiều-độ-phân-giải): H.264/HLS trước, rate control và per-title ladder, GOP/segment, VMAF/review, chi phí và ENC01–ENC09. Hiện chỉ có bằng chứng các mức 180–720p; 1080p/HDR/HEVC/AV1 và thuật toán tối ưu mới chưa nghiệm thu. Lượt nghiên cứu không thay profile hoặc chuyển mã lại video.
-
-Đã có [nghiên cứu gợi ý và cá nhân hóa trong plan](docs/plans/movie-streaming-platform-plan.md#92-thuật-toán-gợi-ý-phim-và-cá-nhân-hóa): content-based → hybrid/item-to-item → model học khi đủ dữ liệu, kèm API/data/analytics/privacy và REC01–REC09. Đã triển khai [bản content-v1](docs/api/recommendations.md) tại /for-you, dùng watchlist/coverage hợp lệ của tài khoản opt-in, snapshot 10 phút, Không quan tâm/hoàn tác và tắt cá nhân hóa. [Thuật toán](docs/design/recommendation-algorithms.md) có công thức và giới hạn. REC01/03/04/05 còn một phần; analytics/CF/reset/benchmark/A-B chưa làm. Route phim liên quan public vẫn giữ cùng thể loại.
-
-
-| Ticket | Việc còn mở                                                                        |
-| ------ | ---------------------------------------------------------------------------------- |
-| ST01   | Quyền phát CDN có TTL/thu hồi thực tế; URL ký hiện chưa hết hạn theo phiên API     |
-| ST02   | Quota playback theo user/guest/IP, proxy tin cậy và store chung khi nhiều instance |
-| ST03   | Chống spam telemetry trước xác thực, tránh tăng quota/log bền theo token giả       |
-| ST04   | Analytics consumer, tổng hợp QoE/lượt xem và cleanup/retention                     |
-| ST05   | Đã có UI/player cơ bản; còn browser/device/network matrix và load test             |
-| ST06   | Backup độc lập, restore thật và webhook cố định cho production                     |
-
-Production worker yêu cầu S3 backup, webhook HTTPS cố định và AMQPS. Local filesystem backup/tunnel tạm chỉ phục vụ phát triển. S3/restore và SMTP chưa nghiệm thu với tài khoản thật. Admin preview, subtitle delivery, audit export và quy trình migration/CI đầy đủ còn thiếu.
-
-Admin đã có hồ sơ diễn viên/đạo diễn, banner, cấu hình website và đọc/lọc báo lỗi, bên cạnh phim/user/role/audit. Email/reset/MFA enrollment, admin preview, phụ đề/audio, gán credits và đổi trạng thái xử lý report còn thiếu. Trang người xem chưa đọc cấu hình banner/site settings để thay thương hiệu/header. Thanh toán/VIP/DRM và học cộng tác còn ngoài bản hiện tại; gợi ý nội dung opt-in đã có.
-
-## Tài liệu chi tiết
-
-| Tài liệu                                                                                        | Nội dung                                                |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| [Nghiệm thu streaming thật](docs/testing/live-streaming.md)                                     | Quy trình UI/provider/CDN thật, kết quả và giới hạn     |
-| [Giao diện web](docs/frontend.md)                                                               | Màn hình, cấu hình, chạy và kiểm thử browser            |
-| [API runbook](docs/api/README.md)                                                               | Khởi động, cấu hình và hợp đồng API                     |
-| [API người xem](docs/api/viewer-api.md)                                                         | Catalog, accounts, playback và thư viện                 |
-| [Endpoint](docs/api/endpoints.md) / [OpenAPI](docs/api/openapi.json)                            | Route và schema hiện hành                               |
-| [Encoding đa độ phân giải](docs/api/encoding.md) | Preset/version/hash, nén HLS, worker gate và số đo kiểm thử |
-| [Cloudinary upload](docs/api/cloudinary-upload.md)                                              | Upload intent, xác minh nguồn và nghiệm thu             |
-| [Admin mở rộng](docs/testing/admin-ui-2026-11-13.md) | 4 màn hình, 148 kiểm tra frontend và sửa timestamp pagination |
-| [Kiểm tra xác thực/phân quyền](docs/testing/auth-authorization-2026-11-13.md) | 49 operation/5 role; 840 kiểm tra mới, hồi quy API 1.934 |
-| [Kiểm thử Redis/RabbitMQ](docs/testing/redis-rabbitmq-2026-11-13.md) | 9 nhóm/42 assertion RabbitMQ; Redis chưa tích hợp |
-| [Media worker](docs/api/media-worker.md)                                                        | RabbitMQ, webhook, HLS, backup và vận hành              |
-| [Exception handling](docs/api/exception-handling.md)                                            | Problem Details, log và registry lỗi                    |
-| [Database runbook](database/README.md)                                                          | Bootstrap, kết nối, grants và kiểm SQL                  |
-| [Thiết kế database](docs/design/movie-database-design.md)                                       | 47 baseline + 3 gợi ý + 2 assistant, ERD, ràng buộc                                 |
-| [Thuật toán stream chi tiết](docs/design/streaming-algorithms.md)                               | HLS/CDN, worker, phiên phát, ABR/buffer/tua và progress |
-| [Thiết kế backend](docs/design/movie-backend-design.md)                                         | Kiến trúc và thuật toán mục tiêu                        |
-| [Kế hoạch AI agent](docs/plans/movie-ai-agent-plan.md) | Plan1.7: PoC Colab/OMDb có code, lộ trình chatbot web; AG01–AG16 có trạng thái, chờ model thật |
-| [Các bước build chatbot website](docs/plans/website-chatbot-implementation-plan.md) | 12 bước đọc catalog/FAQ, gateway/tool, API/UI, memory và nghiệm thu; kế hoạch |
-| [Plan hiện hành](docs/plans/movie-streaming-platform-plan.md)                                   | Tính năng, công đoạn và backlog                         |
-| [DTO](apps/api/src/dto/README.md)                                                               | Tổ chức và validation                                   |
-| [Controllers](apps/api/src/controllers/README.md) / [Services](apps/api/src/services/README.md) | Phân lớp HTTP và nghiệp vụ                              |
-| [AGENTS.md](AGENTS.md), [agent.md](agent.md), [memory.md](memory.md)                            | Hướng dẫn làm việc, ngữ cảnh và tiến trình              |
-
-File kế hoạch trùng tên ở gốc là bản cũ; dùng bản trong `docs/plans`. Thiết kế và plan có thể mô tả phần chưa code; đối chiếu trạng thái hiện hành trong README/memory và source.
-
-## Dữ liệu riêng tư và Git
-
-Chỉ commit source, SQL, cấu hình mẫu và tài liệu. Các file `.env*.local`, `.local/`, `.tmp/`, `node_modules/`, `dist/`, log, backup và video local không thuộc source được đẩy lên GitHub. Credential được sinh trên từng máy, không dùng lại mật khẩu đã trao đổi trong chat.
-
-Repository không chứa dữ liệu phim, backup, hộp thư local hoặc tài khoản Cloudinary/PostgreSQL đang sử dụng. Muốn chạy trên máy khác, thực hiện bootstrap và cấu hình lại bằng thông tin của môi trường đó.
-
-Rà soát nguồn điểm/review ngày 13/11/2026 bằng ba agent: [báo cáo1.1](docs/design/external-ratings-reviews-research.md#9-kết-quả-rà-soát-bổ-sung-phiên-bản-11) có IMDb/OMDb, Metacritic và RT qua Origin, TMDB/Trakt/publisher, nguồn Việt Nam và quyền xử lý trên Colab. [Plan2.30](docs/plans/movie-streaming-platform-plan.md) và [agent plan1.7](docs/plans/movie-ai-agent-plan.md) đã đồng bộ; chưa có importer hoặc external API/UI.
-
-
-## Agent phim trên Google Colab
-
-Đã có [notebook độc lập](notebooks/movie-agent-colab.ipynb) và [hướng dẫn chạy](apps/agent/README.md): Qwen2.5:7b/Ollama, LangChain, multilingual E5/FAISS, tìm phim tiếng Việt với evidence/tool limits. Upload notebook vào Colab, chọn GPU, chạy lần lượt; mặc định4phim giả, không cần key.
-
-Dùng catalog thật: khi API local chạy, dùng `npm.cmd run agent:export-catalog`, đặt `USE_DEMO=False`, upload `.local/agent/catalog.snapshot.json` ở cell6. Chỉ metadata được phép cloud/embedding. OMDb lấy IMDb/Metascore khi có OMDB_API_KEY trong Colab Secrets và mapping verified; TMDB/DDGS link-only vẫn tùy chọn, mặc định tắt.
-
-[Bằng chứng lượt OMDb14/11](docs/testing/omdb-2026-11-14.md):74Python contracts với fixtures và static notebook đã đạt; chưa Qwen/E5/GPU Colab hoặc benchmark model thật. Website CATALOG đã bổ sung theo bản cập nhật bên dưới. [Kế hoạch tích hợp web](docs/plans/website-chatbot-implementation-plan.md) có12bước và trạng thái triển khai CATALOG hiện hành.
-
-
-## Chatbot catalog/FAQ và notebook — 14/11/2026
-
-Website http://localhost:3000/assistant đã có tìm phim, thông tin/tập công khai, FAQ, nguồn và hội thoại có giới hạn. Cần đăng nhập, mỗi tài khoản chỉ đọc/hủy run của mình. Chế độ hiện tại **CATALOG** không gọi LLM; theo lựa chọn của người dùng, Qwen tiếp tục thử trong **Google Colab** khi chưa có endpoint model.
-
-[Hướng dẫn notebook](apps/agent/README.md): upload [notebook](notebooks/movie-agent-colab.ipynb) lên Colab, chọn GPU, chạy cell1–9, sửa QUESTION ở cell8. Môi trường venv/tiến trình riêng tránh cài đè NumPy kernel, có tool/schema smoke, E5/FAISS, OMDb tùy chọn, report và checkpoint. Chưa nghiệm thu Qwen/E5 hoặc GPU Colab thật.
-
-Website dùng NestJS run/outbox → RabbitMQ queue riêng → Node worker → Python CATALOG → tool gateway và backend kiểm lại eligibility/evidence. Không đưa JWT browser/DB credential/media URL vào Python hoặc queue. [API và cách khởi động](docs/api/assistant.md); migration thêm2bảng, tổng52. OpenAPI97operation/73path,49admin,81errorcode.
-
-~~~powershell
-npm.cmd run assistant:configure
-npm.cmd run db:assistant
-npm.cmd run db:introspect
-npm.cmd run db:generate
-powershell -ExecutionPolicy Bypass -File scripts/Start-AssistantLocal.ps1
-~~~
-
-Cần API/database/RabbitMQ local, Docker và Linux dependency cache theo runbook. Script không tải Qwen trên PC.
-
-[Báo cáo website](docs/testing/assistant-2026-11-14.md): backend/worker2.309, frontend227, assistant160gồm25E2E thật với CATALOG, Python103tests và exporter7tests. [Báo cáo notebook](docs/testing/colab-agent-2026-11-14.md) phân biệt contract/flow fixtures, dependency import thật và các gate inference còn mở. Chưa semantic index live, OMDb website, private personalization, SSE hoặc production load/HA.
-
-
-## Dữ liệu catalog mới — 14/11/2026
-
-Đã nhập20 tựa (10 phim lẻ/10 phim bộ),20 ảnh bìaCloudinary, tóm tắt tiếng Việt,227bản ghi tập và14 thể loại từ API công khai KKPhim. Xem tại http://localhost:3000/admin/titles; toàn bộ lô ở DRAFT vì chưa có video. Database hiện23 titles/231 episodes,52 bảng; videoassets vàuploadintents giữ 4/4.
-
-Có [công cụ nhập](scripts/import-catalog-metadata.mjs) với bước fetch/prepare/apply, kiểm trùng và resume; [báo cáo/danh sách20 phim](docs/testing/catalog-metadata-2026-11-14.md). Chạy npm.cmd run test:catalog:metadata để kiểm10 nhóm chuẩn hóa/bảo vệ dữ liệu. Không tự xuất bản hoặc đưa draft vào catalog/chatbot public.
-
-
-## Review TMDB — 23/11/2026
-
-Đã có luồng tìm/liên kết TMDB → tải/lưu review → trang phim, gồm author/rating/link, cache24h, phân quyền, audit và Swagger. Database hiện54bảng. Copy biến từ [.env.reviews.example](.env.reviews.example) vào .env.api.local và điền API Read Access Token do TMDB cấp; không thể tự đặt token. Khi chưa cấu hình, API trả trạng thái rõ ràng và UI không hiển thị review giả. [Hướng dẫn đầy đủ](docs/api/reviews.md), [kiểm thử](docs/testing/reviews-2026-11-23.md). Notebook search chỉ hiển thị liên kết, chưa đọc bài; chatbot website đã đọc điểm/metadata và đoạn trích review opt-in; chưa tổng hợp review bằng AI.
-
-
-## Điểm IMDb / Metacritic
-
-Trang chủ/catalog có nhãn IMDb /10 và Metacritic Metascore /100 trên thẻ phim; trang chi tiết và trang xem video có hai ô điểm đầy đủ, nguồn OMDb, số lượt đánh giá và link IMDb. Cấu hình OMDB_API_KEY server theo [.env.ratings.example](.env.ratings.example); thiếu key/điểm thì hiện dấu — hoặc Chưa có điểm. [API, cache và kiểm thử](docs/api/ratings.md).
-
-
-## Notebook agent Colab v0.4 — 24/11/2026
-
-Mở [notebook](notebooks/movie-agent-colab.ipynb) bằng Google Colab, chọn GPU và chạy cell1–8; cell8 có ô chat, chọn CATALOG/HYBRID và nút hỏi/xóa. Cell5 kiểm Qwen dùng GPU thật sau inference; cell9 có bộ nghiệm thu demo3câu và report riêng. Dùng catalog thật theo [hướng dẫn agent](apps/agent/README.md).127Python tests và flow10cell đã đạt với model/encoder fixtures; GPU Colab/Qwen/E5 thật vẫn chờ nghiệm thu. Website /assistant giữ CATALOG hiện hành.
-
-## Công cụ đánh giá chất lượng
-
-npm.cmd run benchmark:recommendations kiểm toán metadata và đánh giá khi có file nhãn; npm.cmd run benchmark:encoding nhận file local/FFmpeg/FFprobe/seconds/CRF. Tests riêng: test:recommendations:evaluation và test:encoding:benchmark. [Kết quả/phương pháp/giới hạn](docs/testing/quality-baseline-2026-11-24.md). Nhãn gợi ý hiện PROPOSED, không phải đo sở thích hay A/B; encoding đo mẫu ngắn của1video, không tự đổi preset Cloudinary.
-
-Dùng [mẫu origin email](.env.experience.example), đặt vào .env.api.local. Truy cập /account để xem email và thiết lập factor; local vẫn giữ chính sách bỏ bước mã MFA đã chọn trước đó. Nguyên tắc/route/quyền tại [runbook](docs/api/account-ui-and-site.md).
+Khi sửa dự án, đọc [AGENTS.md](AGENTS.md), [agent.md](agent.md) và [memory.md](memory.md). Cấu hình thực tế, dữ liệu người dùng, media, log, checkpoint và trọng số model chỉ lưu ở môi trường riêng.

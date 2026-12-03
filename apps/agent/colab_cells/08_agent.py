@@ -23,9 +23,12 @@ try:
                  "diem_ngoai": card["external_ratings"]})
         display({"lien_ket_review": card.get("review_refs", []), "da_doc_bai": False})
     display({"status": result["status"], "demo": result["demo"], "warnings": result["warnings"],
-             "tool_calls": result["tool_calls"], "live_checked": False})
+             "tool_calls": result["tool_calls"], "catalog_source": result.get("catalog_source", "unknown"),
+             "test_catalog": result.get("test_catalog", False), "live_checked": False})
 except AgentError as error:
     globals().pop("result", None)
+    display({"status": "FAILED", "code": error.code,
+             "tool_errors": [step for step in agent.steps if step.get("status") != "OK"]})
     raise RuntimeError(error.code) from None
 
 

@@ -1,13 +1,13 @@
 # Agent phim pj-Flim
 
-Cập nhật 25/11/2026, notebook v0.4. [Nghiệm thu Colab và kiểm report](../../docs/testing/colab-acceptance-2026-11-25.md). Theo lựa chọn mới nhất, **hoàn thiện notebook Google Colab để thử Qwen**; website giữ chế độ **CATALOG** vì chưa có endpoint model. Hai luồng độc lập:
+Cập nhật 03/12/2026, notebook v0.4. [Nghiệm thu Colab và kiểm report](../../docs/testing/colab-acceptance-2026-11-25.md). Colab dùng để thử Qwen/E5; website đã có thêm Qwen local qua Ollama và E5 CPU riêng. Hai luồng độc lập:
 
 | Luồng | Đã có | Chưa xác nhận |
 | --- | --- | --- |
 | Notebook Colab | Qwen2.5:7b/Ollama, LangChain, E5/FAISS, snapshot, OMDb tùy chọn, checkpoint | GPU Colab, inference Qwen/E5, chất lượng và nguồn ngoài thật |
-| Website /assistant | Catalog/FAQ, tập public, điểm OMDb/cache review TMDB, nguồn, run API, RabbitMQ/Python CATALOG, UI | Qwen thật, semantic index live, nguồn ngoài live, cá nhân hóa private context |
+| Website /assistant | Catalog/FAQ, metadata/tập public, điểm OMDb/cache review TMDB, nguồn, run API, RabbitMQ, Qwen local và E5 CPU, hỏi tiếp/bộ lọc/feedback | ANN/index bền, kiểm nguồn ngoài live đầy đủ, cá nhân hóa private context và tải production |
 
-Website chạy local tại http://localhost:3000/assistant sau đăng nhập; xem [runbook backend](../../docs/api/assistant.md). Không cài/tải Qwen trên máy Windows hoặc dùng Colab làm API website thường trực.
+Website chạy local tại http://localhost:3000/assistant sau đăng nhập; xem [runbook backend](../../docs/api/assistant.md) và [cài Qwen local](../../docs/api/assistant-local-model.md). Notebook chỉ cài runtime trong Colab; model website được cài riêng qua Docker trên PC. Colab không làm API website thường trực. Các phần CATALOG/chưa endpoint bên dưới là lịch sử nếu không được ghi là trạng thái hiện hành.
 
 ## Chạy notebook
 
@@ -35,6 +35,7 @@ Cell3 tạo **/content/pj-flim-agent/venv**, không cài đè package của kern
 - Python được hỗ trợ: Linux 3.11–3.13. Bootstrap từ chối Windows.
 - Direct dependencies pin trong requirements; pip25.3, Torch2.9.1+cpu lấy từ kho CPU chính thức.
 - Torch CPU dành cho E5. Qwen dùng Ollama và GPU riêng, không phụ thuộc CUDA của Torch.
+- Cell3 tạo venv bằng --without-pip rồi kiểm prefix và pip. Thiếu pip thì thử ensurepip; nếu ensurepip không có, dùng pip của kernel với --python nhắm đúng venv để cài pip25.3. Mỗi lần chạy lại, kể cả cache còn hợp lệ, đều kiểm pip trước khi tái sử dụng. Không xóa venv hoặc cài package vào kernel.
 - Kiểm pip check và import thật NumPy/FAISS/Torch/SentenceTransformer/ChatOllama/DDGS trước khi tiếp tục.
 - Ghi phiên bản thực và dependency-freeze.txt trong workspace; đây là bản ghi môi trường, chưa phải lockfile đầy đủ được nghiệm thu trên mọi phiên Colab.
 - Không còn yêu cầu restart do NumPy của kernel khác phiên bản vừa cài. Nếu đang mở notebook cũ, mở bản mới và chạy từ đầu.
@@ -120,6 +121,7 @@ Sau reset: chạy từ đầu, USE_DEMO=False, nạp ZIP ở cell6. Snapshot ph�
 | Lỗi | Xử lý |
 | --- | --- |
 | GPU_NOT_ASSIGNED | Chọn GPU rồi reconnect. CPU thử nghiệm REQUIRE_GPU=False có thể rất chậm với7B. |
+| No module named pip trong venv | Mở notebook bản02/12 hoặc upload bản local mới rồi chạy từ cell1. Cell3 tự phục hồi pip; nếu còn lỗi gửi stage và đoạn cuối log đã che key. |
 | DEPENDENCY_INSTALL_OR_IMPORT_FAILED / DEPENDENCY_TIMEOUT | Xem riêng dependency-install.log; kiểm network/disk, chạy lại cell3. Không gửi toàn bộ env/key. |
 | AGENT_PROCESS_STOPPED / AGENT_PROCESS_INTERRUPTED | Chạy lại cell3 rồi4–8, không bỏ qua state bị mất. |
 | NOTEBOOK_CELL_FAILED | Có vị trí file/dòng an toàn; kiểm thứ tự cell, báo mã/vị trí, không có traceback chứa secret. |
@@ -168,3 +170,22 @@ Cell8 hiện URL trong review_refs với da_doc_bai=false; giữ URL ngay cả k
 - Notebook generator nhúng36files/33Python sources,10codecell; static validator kiểm source hiện hành khớp bundle, hash và output rỗng. Đổi source phải build lại. Phiên đang mở notebook cũ cần restart session và mở đúng bản mới trước khi chạy từ cell1.
 
 Lượt kiểm mới:127Python tests đạt, không skip (có FAISS/ChatOllama và ipywidgets8.1.9 thật; Qwen/encoder/provider là fixtures). Generated notebook chạy cả10cell, hỏi lặp lại qua callback, tạo widget/report/checkpoint và báo NEEDS_REVIEW trung thực cho model fixture không đạt case. Không tải Qwen/E5 lên PC, không gọi nguồn ngoài, chưa chạy trên GPU Google Colab thật. [Báo cáo](../../docs/testing/colab-agent-2026-11-24.md).
+
+
+## Sửa pip trong runtime Python3.13 — 02/12/2026
+
+Người dùng ghi nhận Python3.13.16 và venv/bin/python: No module named pip. File Python tồn tại không chứng minh venv đã khởi tạo đủ. Đã sửa colab_bridge.prepare_environment: khởi tạo --without-pip, kiểm sys.prefix riêng, kiểm/khôi phục pip bằng ensurepip hoặc kernel pip --python, kiểm lại pip trước install/cache reuse; giữ log qua các lần thử và thêm stage vào lỗi. [Bằng chứng và lệnh phục hồi phiên hiện tại](../../docs/testing/colab-pip-recovery-2026-12-02.md). Dependency/model pins giữ nguyên; Qwen/E5 Colab thật vẫn chờ báo cáo.
+
+
+## Sửa tham số tool ở cell8 — 02/12/2026
+
+Runtime người dùng CATALOG báo search_catalog hai lần TOOL_ARGUMENTS_INVALID. Đã bổ sung field_errors/expected_schema cho model tự sửa đúng schema, mô tả tham số và prompt rõ; giữ strict validation và budget4model/6tool/1vòng sửa. Một response có nhiều tool lỗi dùng chung vòng sửa; lỗi thực thi phân biệt TOOL_EXECUTION_FAILED. Chưa biết chính xác field gốc từ log cũ. Có [bản vá phiên đang chạy và kiểm thử](../../docs/testing/colab-tool-arguments-2026-12-02.md) để giữ model/index; notebook local rebuild. Chưa có xác nhận live sau vá hoặc báo cáo nghiệm thu đầy đủ.
+
+
+Cập nhật Colab 02/12/2026: nếu search_catalog đã OK nhưng finish_answer báo status/missing, bản local hiện tại tự xác định FOUND/EMPTY từ picks sau kiểm tra evidence. Upload lại hotfix mới và chạy cell8 theo [runbook](../../docs/testing/colab-tool-arguments-2026-12-02.md). Không cần tải lại model. Bản sửa chưa push; kết quả Colab thật còn chờ.
+
+## Catalog test từ Excel — 03/12/2026
+
+Đã có nguồn pj-flim-test-catalog riêng cho metadata người dùng cung cấp. Test titles dùng UUID nhưng không tạo liên kết công khai, UI ghi rõ test/chưa xác nhận xuất bản hoặc phát. Lô listtest có4phim nhậpDBDRAFT; loaderlocal giữQwen và nạp dataset để chạy lại cell7–8. Hướng dẫn [nhập và thử listtest](../../docs/testing/listtest-import-2026-12-03.md). Snapshot/loader ở .local/agent/listtest, không nằm trongGit. Ảnhbìa đang chờ Cloudinary401; datasetColab chỉmetadata, không tự thêmvideo/điểm hoặc cốttruyện. Bộ3casedemo không áp dụng cho nguồntest, chưa nghiệmthuQwen thật trên datasetnày.
+
+Cập nhật 03/12/2026 — [chatbot search v2](../../docs/api/assistant-search-v2.md): bộ lọc nâng cao, E5 CPU local, nhánh tra cứu nhanh có nhãn đúng, refinement và phản hồi owner-only. CATALOG hiện có thể dùng hybrid E5 nhưng không chạy Qwen; các mô tả chỉ keyword trước đây là baseline lịch sử.

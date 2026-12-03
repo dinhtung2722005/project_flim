@@ -32,6 +32,8 @@ export function assistantConfiguration() {
   }
   return {
     enabled,
+    fast: process.env.ASSISTANT_FAST_PATH === "true",
+    semantic: process.env.ASSISTANT_SEMANTIC_SEARCH === "true",
     secret,
     agentKey,
     engine: engine as "CATALOG" | "OLLAMA",

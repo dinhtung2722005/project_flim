@@ -15,7 +15,16 @@ class ScriptedModel:
     def __init__(self,responses):self.responses=list(responses);self.bound=None
     def bind_tools(self,tools):self.bound=tools;return self
     def invoke(self,messages):return self.responses.pop(0)
-def run(**kw):return {"id":RUN_ID,"message":"Tìm phim hành động",**kw}
+    def with_structured_output(self,schema,method):
+        parent=self
+        class Structured:
+            def invoke(self,messages):
+                response=parent.invoke(messages)
+                if not response.tool_calls or response.tool_calls[0]["name"]!="finish_answer":
+                    return {"kind":"INVALID"}
+                return response.tool_calls[0]["args"]
+        return Structured()
+def run(**kw):return {"id":RUN_ID,"message":"Có gợi ý phim hành động nào?",**kw}
 class WebsiteTests(unittest.TestCase):
     def test_catalog_search(self):
         gateway=FakeGateway([{"evidence":[fact()]}])
@@ -122,5 +131,63 @@ class WebsiteFeedbackTests(unittest.TestCase):
         answer=WebsiteAgent(FakeGateway([{"evidence":[fact(),fact("FEEDBACK",TITLE_ID,"b")]}]),"OLLAMA",model).run(run(contextTitleId=TITLE_ID))
         self.assertEqual(answer["engine"],"OLLAMA")
         self.assertIn("get_title_feedback",[t.name for t in model.bound])
+
+
+    def test_final_round_only_finishes_with_accumulated_evidence(self):
+        first=fact();later=fact("HELP","quality","b")
+        responses=[
+            AIMessage(content="",tool_calls=[{"name":"search_catalog","id":"a","args":{"query":"phim"}}]),
+            AIMessage(content="",tool_calls=[{"name":"get_title_details","id":"b","args":{"titleId":TITLE_ID}}]),
+            AIMessage(content="",tool_calls=[{"name":"search_help","id":"c","args":{"query":"quality"}}]),
+            AIMessage(content="",tool_calls=[{"name":"finish_answer","id":"d","args":{"kind":"FOUND","titleIds":[TITLE_ID],"evidenceIds":[first["id"]]}}])]
+        class RecordingModel(ScriptedModel):
+            def with_structured_output(self,schema,method):
+                self.output_schema=schema;self.output_method=method;self.selecting=True;return self
+            def invoke(self,messages):
+                self.last_messages=messages
+                response=super().invoke(messages)
+                return response.tool_calls[0]["args"] if getattr(self,"selecting",False) else response
+        model=RecordingModel(responses)
+        gateway=FakeGateway([{"evidence":[first]},{"evidence":[first]},{"evidence":[later]}])
+        answer=WebsiteAgent(gateway,"OLLAMA",model).run(run(message="Điểm IMDb phim thử"))
+        self.assertEqual(answer["selection"]["titleIds"],[TITLE_ID])
+        self.assertEqual(model.output_method,"json_schema")
+        self.assertEqual(model.output_schema["title"],"Selection")
+        self.assertEqual(set(model.output_schema["required"]),{"kind","titleIds","helpIds","episodeIds","evidenceIds"})
+        self.assertEqual(model.output_schema["properties"]["episodeIds"]["maxItems"],0)
+        self.assertIn(first["id"],model.last_messages[-1].content)
+        self.assertIn(later["id"],model.last_messages[-1].content)
+        self.assertEqual(len(gateway.calls),3)
+
+    def test_final_round_cannot_restart_retrieval(self):
+        responses=[AIMessage(content="",tool_calls=[{"name":"search_catalog","id":str(i),"args":{"query":"phim"}}]) for i in range(4)]
+        gateway=FakeGateway([{"evidence":[fact()]} for _ in range(3)])
+        class InvalidSelectionModel(ScriptedModel):
+            def with_structured_output(self,schema,method):return self
+        with self.assertRaisesRegex(WebsiteError,"AGENT_ANSWER_INVALID"):
+            WebsiteAgent(gateway,"OLLAMA",InvalidSelectionModel(responses)).run(run(message="Điểm IMDb phim thử"))
+        self.assertEqual(len(gateway.calls),3)
+
+
+    def test_model_prompt_excludes_internal_run_id(self):
+        class RecordingModel(ScriptedModel):
+            def invoke(self,messages):
+                self.prompt=messages[1].content
+                return super().invoke(messages)
+        responses=[
+            AIMessage(content="",tool_calls=[{"name":"finish_answer","id":"b","args":{"kind":"FOUND","titleIds":[TITLE_ID],"evidenceIds":["ev-"+"a"*32]}}])]
+        model=RecordingModel(responses)
+        WebsiteAgent(FakeGateway([{"evidence":[fact()]}]),"OLLAMA",model).run(run(message="Phim này là phim gì?",contextTitleId=TITLE_ID))
+        self.assertNotIn(RUN_ID,model.prompt)
+        self.assertNotIn("avoidSpoilers",model.prompt)
+        self.assertIn(TITLE_ID,model.prompt)
+
+
+    def test_structured_selection_cannot_invent_title_ids(self):
+        responses=[
+            AIMessage(content="",tool_calls=[{"name":"search_catalog","id":"a","args":{"query":"phim"}}]),
+            AIMessage(content="",tool_calls=[{"name":"finish_answer","id":"b","args":{"kind":"FOUND","titleIds":[RUN_ID],"evidenceIds":["ev-"+"a"*32]}}])]
+        with self.assertRaisesRegex(WebsiteError,"AGENT_ANSWER_INVALID"):
+            WebsiteAgent(FakeGateway([{"evidence":[fact()]}]),"OLLAMA",ScriptedModel(responses)).run(run())
 
 if __name__=="__main__":unittest.main()

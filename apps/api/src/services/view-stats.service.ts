@@ -5,7 +5,7 @@ import {
   query,
 } from "../../../../packages/database/src/database";
 import { Principal, audit, checkMutation, fail, json } from "../common";
-import { publicTitle } from "../viewer-common";
+import { catalogTitle } from "../viewer-common";
 import { ViewMetricsDto } from "../dto/view-stats.dto";
 @Injectable()
 export class ViewStatsService {
@@ -31,7 +31,7 @@ export class ViewStatsService {
       !(await one(
         this.db,
         "SELECT t.id FROM movie.titles t WHERE t.id=$1::uuid AND " +
-          publicTitle(),
+          catalogTitle(),
         [id],
       ))
     )
@@ -67,7 +67,7 @@ export class ViewStatsService {
           "SELECT t.id,t.localized_title AS name,sum(s.qualified_views)::text AS views,sum(s.playback_starts)::text AS playback_starts FROM movie.title_daily_stats s JOIN movie.titles t ON t.id=s.title_id WHERE s.definition_version=2 AND s." +
             range +
             " AND " +
-            publicTitle() +
+            catalogTitle() +
             " GROUP BY t.id ORDER BY sum(s.qualified_views) DESC,t.id LIMIT 10",
           [dto.days],
         );

@@ -17,7 +17,7 @@ import {
   readCursor,
   paginated,
 } from "../common";
-import { budget, publicTitle } from "../viewer-common";
+import { budget, catalogTitle } from "../viewer-common";
 import { PageDto } from "../dto/common.dto";
 import {
   TmdbReviewClient,
@@ -299,7 +299,7 @@ export class ReviewsService {
       !(await one(
         this.db,
         "SELECT t.id FROM movie.titles t WHERE t.id=$1::uuid AND " +
-          publicTitle(),
+          catalogTitle(),
         [id],
       ))
     )
@@ -340,7 +340,7 @@ export class ReviewsService {
     const rows = await query(
       this.db,
       "SELECT r.id,r.author,r.content,r.rating,r.language,r.source_url,r.source_created_at,r.source_updated_at,r.fetched_at,r.fetched_at::text AS __cursor_time FROM movie.external_reviews r JOIN movie.review_sources s ON s.title_id=r.title_id JOIN movie.titles t ON t.id=r.title_id WHERE r.title_id=$1::uuid AND s.expires_at>clock_timestamp() AND s.version=$2::bigint AND s.title_version=t.version AND (s.version::text||'-'||s.generation::text)=$6 AND s.refreshed_at::text=$7 AND ($3::timestamptz IS NULL OR (r.fetched_at,r.id)<($3::timestamptz,$4::uuid))" +
-        (admin ? "" : " AND " + publicTitle()) +
+        (admin ? "" : " AND " + catalogTitle()) +
         " ORDER BY r.fetched_at DESC,r.id DESC LIMIT $5",
       [
         id,

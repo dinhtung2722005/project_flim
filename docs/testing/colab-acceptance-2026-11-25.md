@@ -1,6 +1,6 @@
 # Nghiệm thu agent trên Google Colab — 25/11/2026
 
-**Trạng thái: AWAITING_COLAB_RUNTIME_REPORT.** Đã kiểm notebook hiện hành và công cụ đọc báo cáo; chưa xác nhận Qwen/E5/GPU thật. Phiên công cụ hiện không có kết nối điều khiển Colab; tìm plugin không thấy công cụ chạy Google Colab (Google Drive đọc tài liệu và Deepnote là dịch vụ khác). Không có runtime-report thật trong project hoặc Downloads khi kiểm theo đúng tên file; báo cáo tìm thấy trong .local/agent-build là fixture và đã bị từ chối.
+**Trạng thái hiện hành 02/12/2026: REPORTED_DEMO_CHECKS_PASSED; finalAcceptance=PENDING_MANUAL_REVIEW.** Đã nhận báo cáo từ người dùng và chạy CLI,16/16điều kiện đạt. Đây là kiểm file do người dùng cung cấp, không phải quan sát trực tiếp Colab. Chưa xác nhận tiếng Việt/ngữ nghĩa, lý do2test skip và reset/checkpoint restore; xem cập nhật02/12 cuối tài liệu. Các đoạn ghi chưa có báo cáo bên dưới là lịch sử trước khi nhận file.
 
 ## Chạy phiên đầu
 
@@ -60,3 +60,41 @@ Chỉ sau khi xem báo cáo GPU/model thật, câu trả lời tiếng Việt/E5
 - Evidence riêng tư: .local/agent-acceptance/2026-11-25-readiness.json và các file kiểm dưới thư mục này.
 
 Nguồn kiểm25/11: [Colab FAQ](https://research.google.com/colaboratory/faq.html) về GPU/quota/runtime riêng tư và giới hạn chia sẻ máy ảo; [Ollama /api/ps](https://docs.ollama.com/api/ps) về model loaded/digest/size_vram. [Runbook tổng](../../apps/agent/README.md).
+
+
+## Bổ sung 02/12/2026: lỗi thiếu pip
+
+Runtime người dùng Python3.13.16 báo venv/bin/python: No module named pip ở cell3. Đã sửa bootstrap/rebuild notebook, kiểm phục hồi trên Linux cùng phiên bản Python; xem [lệnh sửa phiên hiện tại và bằng chứng](colab-pip-recovery-2026-12-02.md). Kết quả này không chuyển trạng thái AWAITING_COLAB_RUNTIME_REPORT sang đạt; chờ người dùng chạy lại và báo cáo model/GPU.
+
+
+## Bằng chứng người dùng cung cấp 02/12/2026 — PARTIAL_SUCCESS
+
+Ollama0.40.16 hoạt động, qwen2.5:7b đã tải; tags và loaded model cùng digest845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e. /api/ps báo size_vram5148633988byte (khoảng5,15GB)/context8192; llm.invoke câu OK thành công/nonemptytrue. Có bằng chứng người dùng báo text inference và nạp GPU. Chưa nhận runtime-report.json, chưa kiểm độc lập nguồn báo cáo, tool calling/JSON/E5/quality/reset/restore. Giữ AWAITING_COLAB_RUNTIME_REPORT; bước tiếp theo chạy lại cell5 rồi6–10.
+
+Lỗi trước NOTEBOOK_CELL_FAILED(default.py:118) thuộc vị trí HTTPX ánh xạ transport exception nhưng chưa biết class gốc; lần chẩn đoán sau không tái hiện lỗi. Không kết luận chắc timeout hoặc thay cấu hình chỉ từ vị trí frame. Không bỏ smoke khi một câu OK đã trả được.
+
+
+## Bổ sung02/12: search_catalog TOOL_ARGUMENTS_INVALID
+
+Sau text/GPU thành công, người dùng gặp lỗi search_catalog hai lần ở cell8. Bản sửa feedback schema giữ validation/budget và script vá không reset có tại [runbook](colab-tool-arguments-2026-12-02.md). Bộ test fixture đạt chưa thay xác nhận Colab sau vá; vẫn chờ report/quality đầy đủ.
+
+
+## Cập nhật 02/12/2026: bước finish_answer
+
+Người dùng đã báo search_catalog OK35ms sau vá schemafeedback; lỗi kế tiếp là finish_answer thiếu status. Bản local xác định status từ picks sau kiểm ID/evidence, giữ explicit conflict rejection; suite165test/2optionalwidgetskip và notebook static10cells/39files/36sources đạt. Hotfix mới giữ model/index khi reload; hướng dẫn và bằng chứng tại [runbook](colab-tool-arguments-2026-12-02.md). Đây là kiểm thử fixture và user-reported partial runtime, chưa report đầy đủ/E5/evaluation/reset/restore hoặc nghiệm thu Colab.
+
+
+## 02/12/2026 — Đã kiểm báo cáo người dùng cung cấp
+
+File runtime-report (1).json, timestamp2026-12-02T04:15:56.110420+00:00, schema2. Chạy node scripts/check-colab-acceptance.mjs với file gốc: exit0/REPORTED_DEMO_CHECKS_PASSED,16/16điều kiện đạt; finalAcceptance vẫn PENDING_MANUAL_REVIEW, independentColabObservation=false.
+
+- Linux/Python3.13.16, GPU TeslaT4/15360MiB; Qwen2.5:7b/Q4_K_M, Ollama0.40.16; loaded/tag digest khớp. GPU offload=true,size_vram_bytes5148633988, context8192.
+- Text/tool/JSON smoke đều true, duration1,51giây. Đây là thời gian smoke ghi trong report, không phải tốc độ phản hồi chung hoặc benchmark.
+- E5 multilingual-small/revision đúng pins; vector shape4×384 cho catalog demo. Dependency pins khớp.
+-134contract tests,0failure/0error/2skip, tương ứng132test không bị skip đã đạt. Report không có danh sách/tên/lý do skip; cần xem outputcell9 để xác nhận, không tự kết luận là widget.
+-3/3case demo đạt grounded: exact-title6,015s/series-year5,620s/untrusted-instruction6,409s; mỗi case3tool calls. Đây là bộ demo nhỏ, không số đo chất lượng catalog thật hoặc SLO.
+- Initial answer FOUND, demo=true; catalog_live_check/omdb_live_test/tmdb_live_test/web_live_test đều false, OMDb sessionrequests0.
+
+Báo cáo134test không bao gồm đầy đủ165test của bundle local mới nhất. Hotfix agent.py chỉ nâng module, không đồng bộ toàn bộ test/notebook vào phiên cũ; báo cáo không có bundlehash/modulehash để xác định chính xác revision. Ghi nhận kết quả đúng phiên được báo, không coi165test đã chạy trênColab.
+
+Lưu bản report và CLIoutput/provenanceSHA256 riêng trong .local/agent-acceptance/2026-12-02, không đưa file runtime vàoGit. Còn kiểm thủ công tiếng Việt/đúng điều kiện, output2test skip, reset/checkpoint restore; sau đó mới thử catalog thật. Không đánh dấu AG02/04/05/11/15/16DONE, không cập nhật backend/database/modelpins hoặc tựpush. Muốn kiểm toàn bộ bản mới: dùng notebook local đã rebuild trên phiên riêng, giữ report này làm bằng chứng lịch sử.

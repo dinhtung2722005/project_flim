@@ -14,7 +14,7 @@ import {
   readCursor,
   requireMatch,
 } from "../common";
-import { checkViewer, budget, publicTitle } from "../viewer-common";
+import { checkViewer, budget, catalogTitle } from "../viewer-common";
 import { PageDto } from "../dto/common.dto";
 import { ViewerReviewDto } from "../dto/viewer-reviews.dto";
 
@@ -26,7 +26,7 @@ export class ViewerReviewsService {
       !(await one(
         tx,
         "SELECT t.id FROM movie.titles t WHERE t.id=$1::uuid AND " +
-          publicTitle() +
+          catalogTitle() +
           (lock ? " FOR SHARE OF t" : ""),
         [titleId],
       ))

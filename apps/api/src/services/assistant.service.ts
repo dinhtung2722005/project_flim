@@ -28,7 +28,14 @@ import {
   AssistantRunQueryDto,
   AssistantToolDto,
   AssistantResultDto,
+  AssistantUserFeedbackDto,
 } from "../dto/assistant.dto";
+import {
+  searchPlan,
+  conversationPlan,
+  FastPlan,
+  SearchState,
+} from "../../../../packages/assistant/src/intent";
 type Row = Record<string, any>;
 @Injectable()
 export class AssistantService {
@@ -44,6 +51,8 @@ export class AssistantService {
       scope: "PUBLIC_CATALOG_HELP_AND_FEEDBACK",
       retentionDays: 7,
       maxContextTurns: 5,
+      fastPath: c.fast,
+      semanticSearch: c.semantic,
     };
   }
   private enabled() {
@@ -81,13 +90,14 @@ export class AssistantService {
     this.enabled();
     if (!key) fail("IDEMPOTENCY_KEY_REQUIRED");
     if (!/^[A-Za-z0-9_-]{8,128}$/.test(key)) fail("REQUEST_INVALID");
-    const filters = {
-      kind: dto.filters?.kind,
-      year: dto.filters?.year,
-      genre: dto.filters?.genre,
-      country: dto.filters?.country,
-    };
-    const options = {
+    const filters = { ...(dto.filters ?? {}) };
+    if (
+      filters.yearFrom !== undefined &&
+      filters.yearTo !== undefined &&
+      filters.yearFrom > filters.yearTo
+    )
+      fail("VALIDATION_FAILED");
+    const options: Row = {
       filters,
       limit: dto.limit,
       avoidSpoilers: dto.avoidSpoilers,
@@ -124,23 +134,67 @@ export class AssistantService {
       if (usage!.recent >= 10 || usage!.active >= 2) fail("RATE_LIMITED");
       let context = dto.contextTitleId ?? null,
         depth = 0;
+      let previous: SearchState | undefined;
+      let candidateIds: string[] = [];
       if (dto.parentRunId) {
         const parent = await one(
           tx,
-          "SELECT id,context_title_id,context_depth,selection FROM movie.assistant_runs WHERE id=$1::uuid AND user_id=$2::uuid AND status='SUCCEEDED' AND created_at>clock_timestamp()-interval '24 hours' AND expires_at>clock_timestamp()",
+          "SELECT id,context_title_id,context_depth,selection,options FROM movie.assistant_runs WHERE id=$1::uuid AND user_id=$2::uuid AND status='SUCCEEDED' AND created_at>clock_timestamp()-interval '24 hours' AND expires_at>clock_timestamp()",
           [dto.parentRunId, actor.id],
         );
         if (!parent) fail("RESOURCE_NOT_FOUND");
+        previous = parent.options?.searchState;
+        candidateIds = [
+          ...new Set<string>(
+            parent.options?.fastPlan?.conversational
+              ? (parent.options?.candidateTitleIds ?? [])
+              : (parent.selection?.titleIds ?? []),
+          ),
+        ].slice(0, 5);
         depth = parent.context_depth + 1;
         if (depth > 4) fail("AGENT_CONTEXT_CHANGED");
+        if (dto.filters === undefined)
+          options.filters = { ...(parent.options?.filters ?? {}) };
+        const candidates = candidateIds;
+        if (!dto.contextTitleId && candidates.length > 0) {
+          for (const id of candidates)
+            if (!(await this.catalog.title(id, true, tx)))
+              fail("AGENT_CONTEXT_CHANGED");
+          options.candidateTitleIds = candidates;
+        }
+
         context =
           context ??
-          (parent.selection?.titleIds?.length === 1
-            ? parent.selection.titleIds[0]
-            : parent.context_title_id);
+          (candidates.length === 1
+            ? candidates[0]
+            : candidates.length > 1
+              ? null
+              : parent.context_title_id);
       }
       if (context && !(await this.catalog.title(context, true, tx)))
         fail("RESOURCE_NOT_FOUND");
+      // Greetings must not become movie searches, even with the fast path disabled.
+      const social = conversationPlan(dto.message, options.filters);
+      if (social || assistantConfiguration().fast) {
+        const plan =
+          social ??
+          searchPlan(
+            dto.message,
+            options.filters,
+            previous,
+            (await this.catalog.genres()) as any[],
+            context,
+            candidateIds,
+          );
+        if (plan) {
+          options.fastPlan = plan;
+          options.executionMode = "CATALOG";
+          options.filters = plan.filters;
+          if (plan.intent === "SEARCH")
+            options.searchState = { query: plan.query, filters: plan.filters };
+          else if (previous) options.searchState = previous;
+        }
+      }
       const row = (await one(
         tx,
         "INSERT INTO movie.assistant_runs(user_id,auth_session_id,auth_version,message,options,context_title_id,parent_run_id,context_depth,idempotency_key,request_hash) VALUES($1::uuid,$2::uuid,$3::bigint,$4,$5::jsonb,$6::uuid,$7::uuid,$8,$9,$10) RETURNING *",
@@ -170,6 +224,21 @@ export class AssistantService {
       parentRunId: r.parent_run_id,
       createdAt: r.created_at,
       expiresAt: r.expires_at,
+      userFeedback: r.user_feedback ?? null,
+      totalDurationMs: TERMINAL.has(r.status)
+        ? Math.max(
+            0,
+            new Date(r.updated_at).getTime() - new Date(r.created_at).getTime(),
+          )
+        : null,
+      durationMs:
+        r.started_at && TERMINAL.has(r.status)
+          ? Math.max(
+              0,
+              new Date(r.updated_at).getTime() -
+                new Date(r.started_at).getTime(),
+            )
+          : null,
       errorCode: r.error_code ?? null,
     });
   }
@@ -237,8 +306,16 @@ export class AssistantService {
         steps.flatMap((s) => s.evidence.evidence ?? []),
         r.options.avoidSpoilers,
         r.options.filters,
+        steps.flatMap((s) => s.evidence.dependencies ?? []),
+        r.message,
+        steps
+          .map((s) => s.evidence.retrieval)
+          .filter(Boolean)
+          .at(-1) ?? {},
       );
     }
+    if (result?.kind === "NEEDS_INPUT" && r.options.fastPlan?.clarification)
+      result.answer = r.options.fastPlan.clarification;
     await checkViewer(this.db, actor);
     return {
       ...this.summary(r),
@@ -365,7 +442,15 @@ export class AssistantService {
         run: {
           id: row.id,
           message: row.message,
-          ...row.options,
+          filters: row.options.filters,
+          limit: row.options.limit,
+          avoidSpoilers: row.options.avoidSpoilers,
+          ...(row.options.candidateTitleIds
+            ? { candidateTitleIds: row.options.candidateTitleIds }
+            : {}),
+          ...(row.options.executionMode
+            ? { executionMode: row.options.executionMode }
+            : {}),
           contextTitleId: row.context_title_id ?? null,
         },
       };
@@ -431,7 +516,10 @@ export class AssistantService {
     return this.db.$transaction(
       async (tx) => {
         const r = await this.leased(tx, id, token);
-        if (dto.engine !== assistantConfiguration().engine)
+        if (
+          dto.engine !==
+          (r.options.executionMode ?? assistantConfiguration().engine)
+        )
           fail("AGENT_ANSWER_INVALID");
         const steps = await query(
           tx,
@@ -487,6 +575,12 @@ export class AssistantService {
           evidence,
           r.options.avoidSpoilers,
           r.options.filters,
+          steps.flatMap((s) => s.evidence.dependencies ?? []),
+          r.message,
+          steps
+            .map((s) => s.evidence.retrieval)
+            .filter(Boolean)
+            .at(-1) ?? {},
         );
         if (rendered.warnings.length) fail("AGENT_CONTEXT_CHANGED");
         await query(
@@ -518,6 +612,130 @@ export class AssistantService {
       return { accepted: true };
     });
   }
+
+  async userFeedback(
+    actor: Principal,
+    id: string,
+    dto: AssistantUserFeedbackDto,
+  ) {
+    this.enabled();
+    return this.db.$transaction(async (tx) => {
+      const run = await this.owned(actor, id, tx, true);
+      if (run.status !== "SUCCEEDED") fail("AGENT_CONTEXT_CHANGED");
+      const current = run.user_feedback;
+      if (
+        current?.rating === dto.rating &&
+        (current.reason ?? null) === (dto.reason ?? null)
+      )
+        return current;
+      const value = {
+        rating: dto.rating,
+        reason: dto.reason ?? null,
+        updatedAt: new Date().toISOString(),
+      };
+      await query(
+        tx,
+        "UPDATE movie.assistant_runs SET user_feedback=$2::jsonb WHERE id=$1::uuid RETURNING id",
+        [id, JSON.stringify(value)],
+      );
+      return value;
+    });
+  }
+  async fastResult(id: string, token: string) {
+    const run = await this.db.$transaction((tx) => this.leased(tx, id, token));
+    const plan = run.options.fastPlan as FastPlan | undefined;
+    if (run.options.executionMode !== "CATALOG" || !plan)
+      fail("AUTH_FORBIDDEN");
+    const read = async (tool: string, args: Row) =>
+      this.tool(id, token, { callId: randomUUID(), tool, args });
+    let data: Row;
+    let kind: Selection["kind"] | undefined;
+    if (plan.intent === "CLARIFY") {
+      const evidence: Evidence[] = [];
+      if (plan.candidates?.length)
+        for (const titleId of plan.candidates.slice(0, run.options.limit))
+          evidence.push(
+            ...(await read("get_title_details", { titleId })).evidence,
+          );
+      else
+        evidence.push(
+          ...(
+            await read("search_catalog", {
+              query: "",
+              limit: run.options.limit,
+            })
+          ).evidence,
+        );
+      data = { evidence };
+      kind = "NEEDS_INPUT";
+    } else if (plan.intent === "HELP") {
+      data = await read("search_help", { query: plan.query });
+    } else if (
+      ["DETAILS", "FEEDBACK", "EPISODES"].includes(plan.intent) &&
+      plan.titleId
+    ) {
+      data = await read(
+        plan.intent === "FEEDBACK"
+          ? "get_title_feedback"
+          : plan.intent === "EPISODES"
+            ? "get_published_episodes"
+            : "get_title_details",
+        { titleId: plan.titleId },
+      );
+    } else {
+      data = await read("search_catalog", {
+        query: plan.query,
+        limit: run.options.limit,
+        ...(plan.query ? { semanticQuery: run.message.slice(0, 500) } : {}),
+        ...(plan.intent === "SIMILAR" ? { similarTo: plan.titleId } : {}),
+      });
+      if (plan.intent === "FEEDBACK") {
+        if (data.evidence.length === 1)
+          data = await read("get_title_feedback", {
+            titleId: data.evidence[0].entityId,
+          });
+        else if (data.evidence.length) kind = "NEEDS_INPUT";
+      }
+    }
+    if (data.ambiguous) kind = "NEEDS_INPUT";
+    const evidence = data.evidence as Evidence[];
+    const titleIds = [
+      ...new Set(
+        evidence.filter((e) => e.kind === "TITLE").map((e) => e.entityId),
+      ),
+    ].slice(0, run.options.limit);
+    const helpIds = [
+      ...new Set(
+        evidence.filter((e) => e.kind === "HELP").map((e) => e.entityId),
+      ),
+    ].slice(0, 3);
+    const episodeIds = [
+      ...new Set(
+        evidence.filter((e) => e.kind === "EPISODE").map((e) => e.entityId),
+      ),
+    ].slice(0, 20);
+    const selection: Selection = {
+      kind:
+        kind ?? (helpIds.length ? "HELP" : titleIds.length ? "FOUND" : "EMPTY"),
+      titleIds,
+      helpIds,
+      episodeIds,
+      evidenceIds: evidence
+        .filter((e) =>
+          e.kind === "TITLE"
+            ? titleIds.includes(e.entityId)
+            : e.kind === "HELP"
+              ? helpIds.includes(e.entityId)
+              : e.kind === "EPISODE"
+                ? episodeIds.includes(e.entityId)
+                : titleIds.includes(e.entityId),
+        )
+        .map((e) => e.id),
+    };
+    await this.complete(id, token, { engine: "CATALOG", selection });
+    return { accepted: true };
+  }
+
   async maintain() {
     if (!assistantConfiguration().enabled) return;
     await this.db.$transaction(async (tx) => {

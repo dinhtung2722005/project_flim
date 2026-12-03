@@ -159,6 +159,7 @@ export async function runViewerIntegration(c: {
   );
   r = await expect(api("get", "/api/v1/titles/" + visible.titleId), 200);
   eq(r.body.genres[0].id, genreId);
+  eq(r.body.hasPlayableVideo, true);
   eq(r.body.createdBy, undefined);
   eq(r.body.publicId, undefined);
   await expect(api("get", "/api/v1/genres?limit=1"), 200);

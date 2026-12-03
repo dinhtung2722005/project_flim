@@ -638,11 +638,13 @@ export class CatalogService {
         requireMatch(match, type, id, current.version);
         if (current.publication_status === "ARCHIVED")
           fail("CATALOG_INVALID_PUBLICATION_TRANSITION");
+        if (type === "episode" && body.metadataOnly)
+          fail("VALIDATION_FAILED", "Metadata-only publication is only supported for titles.");
         if (body.status === current.publication_status) return current;
         if (body.status === "PUBLISHED") {
           if (type === "episode")
             await this.readiness(tx, current.active_asset_id, id);
-          else {
+          else if (!body.metadataOnly) {
             const episodes = await query(
               tx,
               "SELECT id,active_asset_id FROM movie.episodes WHERE title_id=$1::uuid AND publication_status='PUBLISHED' ORDER BY id FOR UPDATE",
@@ -681,7 +683,7 @@ export class CatalogService {
           "catalog.publication.changed",
           type,
           id,
-          { before: current.publication_status, after: body.status },
+          { before: current.publication_status, after: body.status, ...(body.metadataOnly ? { metadataOnly: true } : {}) },
           body.reason,
         );
         await outbox(tx, actor, type, id, row!.version);

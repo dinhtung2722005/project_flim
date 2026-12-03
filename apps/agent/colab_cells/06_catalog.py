@@ -25,6 +25,10 @@ else:
 
 display({"titles": len(catalog.by_id), "demo": catalog.snapshot.demo,
          "snapshot_at": catalog.snapshot.generated_at, "expires_at": catalog.snapshot.expires_at,
-         "truncated": catalog.snapshot.truncated, "live_eligibility_checked": False})
+         "truncated": catalog.snapshot.truncated, "source": catalog.snapshot.source,
+         "test_catalog": catalog.snapshot.source == "pj-flim-test-catalog", "live_eligibility_checked": False})
 if catalog.snapshot.demo:
     print("Đây là phim giả để thử agent; không phải phim đang có trên website.")
+
+if catalog.snapshot.source == "pj-flim-test-catalog":
+    print("Catalog test do bạn cung cấp; dữ liệu chưa được xác minh độc lập, không xác nhận phim xem được trên website.")

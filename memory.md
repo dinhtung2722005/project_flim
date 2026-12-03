@@ -1045,3 +1045,234 @@ Còn mở: lịch xuất bản, server cancellation, retention history, bulk l�
 Rà soát phạm vi bằng manifest; không phát hiện token/key ở207file theo mẫu phổ biến hoặc trùng27giá trị cấu hình local đã kiểm (chỉ lưu số lượng/kết quả, không log giá trị). Loại1006file ngoài phạm vi gồm các sơ đồ/tài liệu đánh giá năng lực ở root. .env.local/.local/video/backup/node_modules/dist không đưa vào index; file mẫu provider không chứa key thật. Không sửa/xóa các file ngoài dự án phim.
 
 Kiểm trước push: git diff --cached --check đạt; notebook static chạy trong python:3.12-slim hiện có, mạng tắt và source mount read-only:10codecells/33Python sources/36bundlefiles, hash và source khớp, outputs sạch. Không chạy model hoặc notebook cells. Kế thừa build/backend/frontend,2782hồi quy và170feature vừa xác minh ở lượt bulk trước; không tuyên bố chạy lại toàn bộ test khi push. Không deploy, không thay database/service hay nghiệm thu Colab/Cloudinary/TMDB/OMDb live trong lượt xuất bản này.
+
+
+## 26/11/2026 — Thiết kế v5: hai hồ sơ Bloom và Chat chỉ nhận diện loại câu
+
+- Theo yêu cầu đổi mục tiêu đánh giá để cá nhân hóa trả lời/Quiz, tạo bộ mới E:\pj-Flim\Sequence_danh_gia_nang_luc_v5. Giữ nguyên v4, file đầu vào cũ, Word/PDF và HTML repo deploy. Không sửa backend hoặc push GitHub trong lượt này.
+- Hai hồ sơ Bloom theo từng chủ đề/kỹ năng/tiêu chí/điều kiện: học tập từ Quiz + Ôn tập nghiệp vụ, thi thử chỉ từ Thi thử. Định tuyến từ nguồn máy chủ; một bài làm chỉ thuộc một hồ sơ. Chat, lập luận/follow-up/STM/LTM và Quiz trong Chat không tạo bằng chứng; Quiz Chat bị loại cả khi câu đã duyệt hoặc được đổi tên nguồn.
+- Chat dùng vector search trên bản chiếu ngân hàng đã duyệt để nhận diện loại câu/chủ đề/Bloom nhiệm vụ/độ khó tham chiếu, có trạng thái mơ hồ/thiếu nhãn/chưa tìm được. Phân biệt độ tương đồng, độ khó và năng lực. Công cụ tra cứu không ghi hồ sơ; không cho Chat gọi Business API/đọc DB nghiệp vụ.
+- LLM đọc hai hồ sơ riêng và ngữ cảnh loại câu để đề xuất cách trả lời, phần cần cải thiện và mục tiêu Quiz. Giữ căn cứ và phần chưa biết; thiếu một hồ sơ không thành 0. LLM cá nhân hóa không ghi mức năng lực hoặc tạo hồ sơ thứ ba. Tạo Quiz Chat chạy luồng riêng, chỉ luyện/phản hồi.
+- Bộ mới gồm chín Sequence Diagrams với Mermaid/SVG/PNG, viewer HTML offline, đặc tả 15 mục/24 tình huống, JSON hai hồ sơ và policy.contract.json. Có kế hoạch chuyển đổi bằng cách tạo lại hồ sơ từ nguồn nghiệp vụ, không chia bản tổng v4 bằng tỷ lệ.
+- Đã parse/render chín hình, kiểm số thành phần/nét/lifeline/khung/chữ, chín lựa chọn, nhảy giai đoạn, zoom/pan, tài liệu và bảng, Escape/focus, desktop/mobile390/360; 0 lỗi browser/0 request mạng. Đối chiếu 96 hàng bảng và 103 artifact cũ không đổi; copy và đối chiếu hash 52 file. Xem validation/v5-validation.json, bloom-render-validation.json và publication-validation.json. Chỉ kiểm thiết kế/artifact, chưa chạy hoặc kiểm chứng vector, LLM hay mô hình đo năng lực thật.
+
+
+## 26/11/2026 — Đối chiếu hai hồ sơ để đề xuất phương pháp học
+
+- Bổ sung mục 9.1–9.5 và ví dụ mục 14 của v5: kiểm đúng chủ đề/kỹ năng/tiêu chí, câu mới/lặp, trợ giúp, độ phủ, tuổi dữ liệu và điều kiện trước khi đối chiếu. Quy tắc tạo quan sát/phương pháp ứng viên, LLM lập đề xuất có căn cứ từ thư viện phương pháp được phép.
+- Đầu ra có biểu hiện, lý do chọn phương pháp, hoạt động luyện, chỉ số theo dõi và lần xem lại. Ví dụ học18/20, thi18/20 câu đã trả lời nhưng chỉ hoàn thành20/30: tách chính xác90%, điểm toàn bài60% và hoàn thành66,7%; không tự suy thiếu kiến thức/mệt/căng thẳng hoặc quy thành Bloom.
+- Đánh giá tiến bộ từ bằng chứng nghiệp vụ mới: so hồ sơ cùng loại trước/sau đủ tương đương, không dùng chênh Học tập–Thi thử như suy giảm thời gian. Kế hoạch/việc hoàn thành và ChatQuiz không tăng/giảm năng lực; không tạo hồ sơ thứ ba. Không chấm lại chỉ vì đọc Chat.
+- Cập nhật ba sơ đồ Cốt lõi/Toàn cảnh/Chat, đặc tả/HTML, JSON ví dụ và policy; ví dụ hai hồ sơ dùng cùng tiêu chí nhưng căn cứ tách riêng. Giữ v5 trước sửa tại E:\pj-Flim\Sequence_danh_gia_nang_luc_v5_truoc_bo_sung_phuong_phap_hoc_2026-11-26_020801 (53 file đã kiểm hash).
+- Chín sơ đồ render đạt, 115 hàng bảng khớp nguồn, viewer desktop/mobile390/360, zoom/pan, nhảy giai đoạn, modal/focus đạt; 0 browser errors/request mạng. Kiểm mẫu số, kế hoạch không là bằng chứng và cùng tiêu chí/tách nguồn. Đối chiếu hash 54 file xuất và 103 artifact cũ không đổi. Đây là kiểm tài liệu/artifact, chưa kiểm chứng LLM/vector/phương pháp học thật; không sửa backend, Word/PDF/v4 hoặc push GitHub.
+
+
+## 26/11/2026 — Làm rõ đầu ra là hai hồ sơ theo Bloom
+
+- Đầu ra đánh giá năng lực gồm đúng hai hồ sơ: hồ sơ học tập từ Quiz + Ôn tập nghiệp vụ và hồ sơ thi thử từ Thi thử nghiệp vụ. Cả hai dùng cùng Bloom B1 Nhớ/B2 Hiểu/B3 Vận dụng/B4 Phân tích/B5 Đánh giá/B6 Sáng tạo, riêng từng người/chủ đề/kỹ năng/tiêu chí/điều kiện. Gợi ý học/Quiz của Chat là đầu ra sử dụng hồ sơ, không phải hồ sơ thứ ba.
+- Mục6 đặc tả ghi nguồn, thang, nhận định từng mức, căn cứ/độ phủ/trợ giúp/phần chưa biết và ví dụ đối chiếu. Không quy phần trăm thành Bloom, không suy toàn mức/các mức khác từ một tiêu chí; mức thiếu dữ liệu giữ chưa đủ căn cứ. JSON khai báo cùng bloomScale ở hai hồ sơ và evidenceStatus ở sáu mức; questionContext/personalizationProposal giữ vai trò riêng.
+- Nhấn mạnh hai đầu ra ở tiêu đề HTML, README, catalog và ba sơ đồ Cốt lõi/Toàn cảnh/Tổng hợp hồ sơ. Render chín sơ đồ đạt; viewer desktop/mobile390/360, zoom/pan, nhảy giai đoạn, tài liệu/focus và 135 hàng bảng khớp nguồn; 0 browser errors/request mạng. Kiểm hai hồ sơ dùng chung Bloom và giữ mức chưa biết đạt.
+- Sao lưu bản trước tại E:\pj-Flim\Sequence_danh_gia_nang_luc_v5_truoc_lam_ro_hai_ho_so_Bloom_2026-11-26_021304 (55 file đã đối chiếu hash); xác minh 54 file xuất và 103 artifact cũ không đổi. Cập nhật tài liệu thiết kế, chưa sửa backend/Word/PDF/v4 hoặc push GitHub; không xem kiểm render là kiểm chứng năng lực/LLM thật.
+
+
+## 26/11/2026 — Cá nhân hóa cách trả lời theo tùy chọn tương tác
+
+- Bổ sung mục9.6 và sửa mục7 của đặc tả v5: hai hồ sơ Bloom chọn nội dung cần hỗ trợ, tùy chọn tương tác chọn cách trình bày. Giữ đúng hai hồ sơ năng lực. Chat vẫn không là bằng chứng Bloom; nhận diện loại câu và tùy chọn là ngữ cảnh cá nhân hóa riêng.
+- Tùy chọn gồm tổng quan/từng bước có lý do/gợi mở, độ chi tiết, thứ tự, định dạng, ví dụ/thuật ngữ và mong muốn hỏi tiếp. Ưu tiên yêu cầu hiện tại, lựa chọn đã xác nhận đúng phạm vi, lựa chọn chung rồi mặc định; yêu cầu cho một câu không tự ghi đè sở thích lâu dài.
+- STM giữ nhu cầu hiện tại, DB Chat/LTM giữ lựa chọn được xác nhận/cấp quyền. LLM có thể trả ứng viên từ lời người học có căn cứ, không tự ghi hiệu lực lâu dài; xu hướng suy ra chờ xác nhận. Có phạm vi/nguồn/trạng thái/phiên bản/mốc hiệu lực, sửa/xóa/tắt ghi nhớ và vô hiệu cache. Không suy năng lực, tính cách hoặc kiểu học cố định từ cách hỏi.
+- Cập nhật ba sơ đồ Cốt lõi/Toàn cảnh/Chat, đặc tả/HTML/README, JSON interactionPreferences và policy. Ví dụ lựa chọn chung tổng quan nhưng yêu cầu hiện tại từng bước được ưu tiên; ứng viên thích ví dụ giữ riêng. Quy tắc chọn ưu tiên, LLM diễn đạt/trích ứng viên có giới hạn; không quét toàn lịch sử mỗi câu hoặc chấm lại Bloom khi đổi sở thích.
+- Chín sơ đồ render đạt; viewer desktop/mobile390/360, zoom/pan, nhảy giai đoạn, modal/focus và 152 hàng bảng khớp nguồn; 0 lỗi browser/request mạng. Kiểm hai hồ sơ Bloom, tùy chọn không là năng lực, ưu tiên hiện tại và ứng viên chưa xác nhận đạt. Sao lưu E:\pj-Flim\Sequence_danh_gia_nang_luc_v5_truoc_tuy_chon_tuong_tac_2026-11-26_021859 (55 file); đối chiếu 54 file xuất và 103 artifact cũ không đổi. Chưa sửa backend/Word/PDF/v4, chưa push và chưa kiểm chứng LLM/cá nhân hóa thật.
+
+
+## 26/11/2026 — Viết lại bộ tài liệu đánh giá và cá nhân hóa thống nhất
+
+- Viết lại specification.md v5 thành nội dung thống nhất15mục: mục tiêu/nguồn/kho, định tính/định lượng, thuật toán và rubric LLM, hai hồ sơ Bloom, Chat/vector, phương pháp học/tùy chọn STM-LTM, Quiz Chat,36ngoại lệ, hiệu năng/lộ trình/ví dụ. Các quyết định mới được tích hợp trong toàn tài liệu, không chỉ nối phụ lục. Hai hồ sơ Bloom theo chủ đề giữ nguồn học tập (Quiz+Ôn) và Thi thử riêng; Chat/QuizChat/tùy chọn không là bằng chứng.
+- Cập nhật HTML/README, sơ đồ Quiz Chat để dùng tùy chọn được phép trong hướng dẫn/phản hồi; giữ chín Sequence Diagrams và thêm bản đồ đọc nhanh nguồn→hai hồ sơ→API→Chat/LLM cùng loại câu/tùy chọn. Không thay đổi câu/đáp án/tiêu chí chỉ để vừa sở thích.
+- Xuất Word mới E:\pj-Flim\Dac_ta_danh_gia_nang_luc_va_ca_nhan_hoa_2026-11-26.docx và PDF E:\pj-Flim\Dac_ta_danh_gia_nang_luc_va_ca_nhan_hoa_2026-11-26.pdf, có bản cùng tên trong bundle v5. Word tạo/cập nhật mục lục15mục và mục con; đóng gói Open XML rồi mở lại DOCX trong Microsoft Word: 46 trang, 22 bảng,1hình. PDF 26 trang do Chromium xuất từ cùng nguồn, mục lục15liên kết; số trang có thể khác Word. Đối chiếu 163 khối nội dung và 177 hàng bảng với nguồn,36mã tình huống; DOCX XML hợp lệ và ảnh nhúng. Không coi kiểm tài liệu là kiểm định runtime.
+- Viewer chín sơ đồ/desktop/mobile390-360/zoom-pan/nhảy giai đoạn/modal-focus đạt; 177 hàng bảng khớp,0lỗi browser/request mạng. Sao lưu v5 trước sửa tại E:\pj-Flim\Sequence_danh_gia_nang_luc_v5_truoc_viet_lai_docs_2026-11-26_032212 (55 file đã kiểm hash), đối chiếu 65 file xuất và103artifact cũ không đổi. Không sửa Word/PDF ngày21/11, v4, backend hoặc push GitHub.
+- Nguồn hiện hành để đọc là Word/PDF ngày26/11 và bộ Sequence_danh_gia_nang_luc_v5; publication-validation.json trong bộ ngày21/11 vẫn thuộc tài liệu cũ.
+
+
+## 26/11/2026 — Đồng bộ chín Sequence Diagrams với thiết kế thống nhất
+
+- Sửa nguồn Mermaid của cả chín sơ đồ v5 theo đặc tả thống nhất: ba nguồn nghiệp vụ, hai hồ sơ Bloom theo chủ đề và bốn kho rõ vai trò. DB chỉ lưu/đọc, dịch vụ chấm/tổng hợp mới thực hiện thuật toán. Thêm yêu cầu tổng hợp lưu cùng bằng chứng, kiểm phiên bản và nhận lại khi xung đột.
+- Chấm tách định lượng bằng thuật toán, định tính có cấu trúc bằng quy tắc và tự luận nghiệp vụ bằng rubric/LLM rồi kiểm căn cứ. Làm lại, trợ giúp, họ câu, độ phủ và độ tin cậy được giữ khi tổng hợp. Hai hồ sơ cũ/mới cùng loại mới là mốc tiến bộ; không quy điểm tổng thành Bloom hoặc chênh học–thi thành suy giảm.
+- Chat thể hiện ngữ cảnh Web/Mobile đã xác minh, vector chỉ nhận diện loại câu, đọc hai hồ sơ theo quyền, tùy chọn STM/LTM theo thứ tự ưu tiên, sửa/xóa/tắt và vô hiệu cache. Ứng viên chưa xác nhận giữ riêng. Thiếu chủ đề/hồ sơ không suy đoán; phản hồi cá nhân hóa không đạt có đường dự phòng. Quiz Chat có nhận việc bền, kiểm đề, phần chờ và phản hồi luyện, không cập nhật năng lực.
+- Render và kiểm chín sơ đồ đạt, vai trò/nét/nhánh/nhãn không tràn, viewer desktop/mobile390–360/zoom-pan/nhảy giai đoạn/modal-focus đạt, 177 hàng bảng khớp nguồn,0lỗi browser/request mạng. Thêm kiểm hợp đồng nguồn, bốn kho, ba đường chấm, phát tổng hợp sau lưu bền và kiểm tùy chọn. Chỉ kiểm thiết kế/artifact, chưa kiểm chứng backend/vector/LLM hay hiệu lực đánh giá thật.
+- Bản trước sao lưu E:\pj-Flim\Sequence_danh_gia_nang_luc_v5_truoc_sua_diagram_2026-11-26_040559 (66 file đối chiếu hash); xác minh 65 file xuất và103artifact cũ không đổi. Giữ nguyên specification.md, Word/PDF26/11 và hình tổng quan trong Word, cả bản root; không sửa backend/v4/Word21/11 hoặc push GitHub.
+
+
+## 30/11/2026 — Toàn bộ luồng đánh giá bằng thuật toán và quy tắc
+
+- Viết tài liệu hiện hành E:\pj-Flim\Luong_danh_gia_nang_luc_thuat_toan_quy_tac.md, kế thừa cấu trúc v5 nhưng bỏ AI/LLM khỏi tiếp nhận/chấm/diễn giải/tổng hợp/cập nhật năng lực. Không xây agent trong giai đoạn này. Giữ đúng hai hồ sơ Bloom theo chủ đề: ôn tập từ Quiz+Ôn nghiệp vụ (learningProfile), test từ Test/Thi thử nghiệp vụ (mockExamProfile); phân loại theo chế độ nguồn máy chủ, không theo thời lượng.
+- Loại Chat/follow-up/STM-LTM/Quiz Chat và kết quả chấm AI khỏi bằng chứng. Quiz Chat dùng câu ngân hàng đã duyệt hoặc đổi tên/chuyển module vẫn bị loại theo nguồn gốc. Dự báo FSRS/vector/tùy chọn không suy hoặc cập nhật Bloom. Tự luận chưa có cách chấm không AI thì giữ chờ, không chuyển thành sai/0.
+- Nội dung đầy đủ23mục/25bảng/42ngoại lệ: đầu vào định lượng/định tính,12bước xử lý, cách chấm/chỉ số/mẫu số, họ câu/lặp/trợ giúp, tổng hợp từng tiêu chí B1–B6, độ tin cậy/chính sách có phiên bản, dùng hồ sơ cũ, trường hợp người giỏi sai câu cơ bản, bài20p/60p, ví dụ JSON hai hồ sơ, khi cập nhật, hiệu năng/nhất quán/quyền, mã giả và lộ trình. Không tự đặt ngưỡng thành thạo chưa kiểm chứng.
+- Kiểm UTF8/mục lục23liên kết, bảng,42mã ngoại lệ, JSON hai hồ sơ/sáu mức/mẫu số và parse-render Mermaid offline đạt;0request mạng/0lỗi browser. Chỉ kiểm tài liệu/ví dụ, chưa xác nhận backend hoặc hiệu lực đánh giá thật. SHA256: 5fc8033ac98edfc5504ba28533b0aebd2c9cb6cb81617f2bd439c0d1cb8b103e.
+- Bản mirror ở workspace docs/learner-assessment-rules/assessment-flow.md. Đối chiếu69artifact trước/sau không đổi gồm bộ v5 và các tài liệu gốc được bảo vệ. Không sửa HTML/Word/PDF/diagram cũ, backend, database hoặc push GitHub. Các nhánh LLM chấm trong tài liệu cũ là lịch sử, không áp dụng cho phạm vi đánh giá mới.
+
+
+## 01/12/2026 — Bài test nhiều chủ đề trong cùng hồ sơ test
+
+- Sửa E:\pj-Flim\Luong_danh_gia_nang_luc_thuat_toan_quy_tac.md theo đính chính của người dùng: một bài test tổng hợp nhiều chủ đề. Bài/lượt thi là nguồn, câu/tiêu chí là đơn vị chấm, chủ đề là phần phân tích trong cùng hồ sơ test. Giữ đúng hai hồ sơ logic của người học, không tạo một hồ sơ mới cho mỗi bài hoặc mỗi chủ đề.
+- Cập nhật nguồn đầu vào/ma trận đề, sơ đồ,12bước xử lý, tổng hợp, so bài ngắn/dài, API/JSON, ví dụ, mã giả và bất biến. Một lượt nộp có thể phát nhiều công việc theo chủ đề nhưng cùng loại mock_exam và tham chiếu bài. Điểm/thời gian toàn bài giữ riêng, không chia đều/sao chép vào chủ đề hoặc tính thành bằng chứng thêm. Câu nhiều chủ đề cần tiêu chí/điểm có chuẩn và giữ quan hệ cùng nguồn.
+- Ví dụ một bài30câu: Sàng lọc9/10, Dịch tễ6/10, Sức khỏe môi trường3/10; toàn bài18/30. Không gán60% cho mọi chủ đề và không quy tỷ lệ thành Bloom. JSON hai hồ sơ có topics; mỗi phần B1–B6/căn cứ/trạng thái riêng, activitySummaries giữ báo cáo bài. Chủ đề ít câu không mượn độ phủ phần khác; thời hạn chung không thành thời gian riêng của mỗi phần.
+- Bản cập nhật23mục/26bảng/46ngoại lệ; kiểm mục lục/bảng, JSON hai hồ sơ-nhiều chủ đề/sáu mức/số đếm18-30 và parse-render Mermaid đạt,0request mạng/0lỗi browser. Kiểm69artifact cũ không đổi. Mục4/6/9 về loại Chat/QuizChat/AI, cách chấm và lặp-trợ giúp được đối chiếu nguyên văn không đổi. Đây là kiểm tài liệu/ví dụ, không kiểm chứng backend hoặc phép đo thật.
+- Sao lưu MD trước sửa: E:\pj-Flim\Luong_danh_gia_nang_luc_thuat_toan_quy_tac_truoc_test_da_chu_de_2026-12-01_000525.md; hash bản cũ 5fc8033ac98edfc5504ba28533b0aebd2c9cb6cb81617f2bd439c0d1cb8b103e, bản mới 2f7d540f3a261f2e38b0f0cc01070ea09ef4d0774816f0d62a81ae9339dfe8f7. Mirror docs/learner-assessment-rules/assessment-flow.md; không sửa HTML/Word/PDF/diagram cũ, backend/database hoặc push GitHub.
+
+
+## 01/12/2026 — Hai hồ sơ tổng hợp với kết quả riêng theo chủ đề
+
+- Theo yêu cầu ghi lại nội dung vừa thống nhất, bổ sung mục 15.4 và đoạn quyết định ở 15.2 của E:\pj-Flim\Luong_danh_gia_nang_luc_thuat_toan_quy_tac.md: hai hồ sơ tổng hợp của người học (ôn tập/test), mỗi hồ sơ có nhiều phần chủ đề; kết luận riêng từng kỹ năng/tiêu chí Bloom/điều kiện, không gộp thành một mức Bloom toàn cục.
+- Thêm cây cấu trúc hai hồ sơ, các trường cần có từng phần, phân biệt tổng quan hồ sơ/kết quả chủ đề/báo cáo bài. Danh sách chủ đề hai hồ sơ có thể khác nhau; phần thiếu không sao chép từ hồ sơ kia hoặc thành 0. API đọc toàn bộ hoặc lọc theo chủ đề trong hai hồ sơ hiện có; chatbot về sau đọc cùng chủ đề ở cả hai hồ sơ, không ghi năng lực hoặc dùng Quiz Chat.
+- Kiểm 23 mục/mục lục, 27 bảng/46 ngoại lệ và JSON hai hồ sơ với 3 chủ đề đạt. Các khối Mermaid/JSON/mã giả cũ nguyên văn không đổi, kế thừa kiểm parse-render trước; 69 artifact cũ không đổi. SHA256 mới 678b46116d3fe60c5eb151c253558c26fad3413a9978fd9fa6cfd1ff0cae15d1. Chỉ chỉnh tài liệu, không sửa backend/HTML/Word/PDF hoặc push.
+- Sao lưu trước sửa: E:\pj-Flim\Luong_danh_gia_nang_luc_thuat_toan_quy_tac_truoc_lam_ro_output_2026-12-01_003348.md. Mirror trong workspace docs/learner-assessment-rules/assessment-flow.md.
+
+
+## 01/12/2026 — Thuật toán và quy tắc chi tiết cho demo đánh giá năng lực
+
+- Viết tài liệu mới E:\pj-Flim\Thuat_toan_va_quy_tac_danh_gia_nang_luc_demo.md, mirror docs/learner-assessment-rules/demo-algorithm.md. Có 20 mục, cấu hình/JSON đầu ra, mã giả và 28 tình huống nghiệm thu. Giữ hai hồ sơ ôn tập/test theo từng chủ đề/Bloom; không dùng AI, Chat hoặc Quiz Chat trong đánh giá.
+- Cụ thể hóa chấm trắc nghiệm, kiểm nguồn/phiên bản, giai đoạn trợ giúp, tiếp xúc xuyên Quiz-Ôn-Test, họ câu/nhóm tình huống phụ thuộc, đại diện đầu hợp lệ và cửa sổ độc lập. Luyện lại vẫn lưu nhưng không tăng độ phủ; muốn chứng minh tiến bộ trên nhiệm vụ mới cần họ câu mới đã duyệt. Câu bỏ trống/lỗi/chờ không tự thành sai kiến thức.
+- Đề xuất cấu hình demo có phiên bản: tối đa 20 đơn vị độc lập, tối thiểu 5 đơn vị/2 lần đo cùng độ phủ, ngưỡng mẫu 80%/60%, 3 nhiệm vụ kiểm thêm. Các giá trị chưa kiểm định; chỉ tạo nhận định mẫu theo quy tắc, masteryValidationStatus vẫn not_validated. Không quy tỷ lệ thành Bloom, không suy các mức chưa được kiểm, không tự trừ điểm khi không học.
+- Phân biệt cập nhật cửa sổ cuốn với xu hướng từ các cửa sổ không chồng tương thích; bài test nhiều chủ đề giữ nguồn chung và điểm bài riêng. Mô tả chống trùng, phiên bản, xử lý đến muộn và cập nhật đúng phạm vi.
+- Đã kiểm 24 điều kiện cấu trúc/JSON/ví dụ số học, 20 mục/28 tình huống được ghi và hai khối JSON hợp lệ. Đây không phải 28 kiểm thử backend đã chạy, không kiểm đồng thời/tích hợp hoặc hiệu lực đo năng lực thật. File data cũ và tài liệu luồng tổng thể không đổi; không sửa backend/database/diagram/Word/PDF, không commit/push.
+
+## 01/12/2026 — Rà soát báo cáo IoT nhóm 4
+
+- Theo yêu cầu kiểm định dạng/nội dung/cấu trúc/điểm cải thiện, đã đọc DOCX IoT do người dùng chỉ định trong Downloads, đối chiếu phần văn bản, cấu trúc Word và các hình kỹ thuật/giao diện/minh chứng. Chỉ rà soát; không sửa báo cáo gốc, không thay source dự án phim hoặc tài liệu demo đánh giá năng lực.
+- Vấn đề chính: Chương 1 mô tả phần cứng thật/hẹn giờ/hiệu chuẩn nhưng triển khai là Wokwi + biến trở + relay/LED + Flutter/SQLite; Chương 2 và kết luận còn coi Flutter là tương lai; mục lục/danh mục cũ; Hình 3.1 trỏ lệnh sai vào biến trở; kiểm thử chỉ có kết quả mong đợi và hình minh chứng MANUAL chưa tương ứng. Khổ giấy Letter, lề bìa/thân khác nhau, nhiều đoạn trống đẩy trang, caption thiếu style thống nhất/nhảy số 3.5 và không có trích dẫn số trong thân bài.
+- Đối chiếu nguồn chính thức Espressif, Wokwi, HiveMQ, MQTT OASIS và thư viện liên quan. Phân biệt thiếu mô tả/bằng chứng với lỗi phần mềm đã xác minh; chưa có source để chạy kiểm thử. Ngưỡng 30/60 và công thức nghịch ADC hợp lý cho mô phỏng, chưa chứng minh độ ẩm đất thật hoặc hiệu quả tiết kiệm nước.
+- Dữ liệu rà soát tạm trong .local/iot-review-2026-12-01 (Git bỏ qua). DOCX gốc SHA256 287939C8C6B9DE524B1B373E2766654C754FEACAE57E743F7A7F09DC6D24A9B2 không đổi sau rà soát. Word automation không hoàn tất xuất PDF; chưa xác nhận toàn bộ phân trang, dùng số mục/hình để chỉ vị trí. Kết quả chi tiết trả trong chat; không tạo/sửa Page, không commit/push.
+
+## 01/12/2026 — Sửa định dạng báo cáo IoT
+
+- Theo yêu cầu tiếp theo “sửa định dạng”, đã tạo bản mới E:\pj-Flim\iot-nhom-4-da-sua-dinh-dang.docx và bản PDF cùng tên, giữ nguyên DOCX gốc trong Downloads (SHA256 287939C8C6B9DE524B1B373E2766654C754FEACAE57E743F7A7F09DC6D24A9B2). Không viết lại nội dung kỹ thuật hoặc sửa sơ đồ logic trong lượt chỉ định dạng.
+- Chuẩn A4, Times New Roman 14, giãn dòng 1,5; lề trái3/phải2/trên2,5/dưới2,5cm. Chuẩn tiêu đề ba cấp, caption, bảng, ngắt trang thay 101 đoạn trống phần thân; phiếu chấm trên một trang, bảng ngắn không tách hàng. Đánh số trang La Mã phần đầu và Ả Rập từ lời mở đầu; căn giữa hình, giữ tỷ lệ, bảo toàn 26 ảnh nguồn.
+- Tạo lại đủ ba mục lục theo 70 tiêu đề,24 hình và16 bảng có caption; đánh lại số hình/bảng liên tục. Công thức giữ ảnh nguồn, có số (3.1) và chú thích riêng. Bổ sung caption cho bảng cấu hình broker vốn chưa có số. Nội dung các đoạn phần thân được đối chiếu đủ sau xuất, ngoại trừ caption được chuẩn hóa; giữ19bảng.
+- Dựng bằng LibreOffice headless trong container tạm riêng sau khi khởi động Docker Desktop ẩn; không dùng Word automation bị treo ở lượt trước, không khởi động container ứng dụng khác. PDF60trang, tất cả A4, không trang trắng hoặc chữ tràn khổ; ba mục lục không lỗi tham chiếu. Kiểm110mục số trang khớp PDF; mở lại DOCX cho cùng nội dung và phân trang PDF. Đã xem contact sheet toàn bộ và kiểm riêng phiếu chấm/công thức.
+- Script/audit/PDFpreview riêng tại .local/iot-format-2026-12-01. DOCX giao SHA256 af8dd49dcce8c0e55c222772b911928abdeff25572a66086d6492e2d3447fe6b. Không sửa source/agent.md, không commit/push hoặc ghi vào dự án demo đang mở trong IDE.
+
+## 01/12/2026 — Bổ sung kiểm thử báo cáo IoT
+
+- Theo yêu cầu “bổ xung kiểm thử”, bổ sung vào bản báo cáo đã định dạng và giao bản mới E:\pj-Flim\iot-nhom-4-bo-sung-kiem-thu.docx/PDF. Giữ nguyên bản gốc Downloads và bản đã sửa định dạng (hash lần lượt 287939C8C6B9DE524B1B373E2766654C754FEACAE57E743F7A7F09DC6D24A9B2 và af8dd49dcce8c0e55c222772b911928abdeff25572a66086d6492e2d3447fe6b).
+- Thêm mục4.5.7–4.5.14, bảng4.10–4.16 và32ca:10AUTO/vùng trễ,4ADC/dữ liệu,6MANUAL/chuyển chế độ,5mất mạng/khôi phụcMQTT,5SQLite/thống kê và2độ trễ/chạy liên tục. Có điều kiện đầu, thao tác, kết quả mong đợi, ô thực tế/minh chứng, tiêu chí đánh giá và biên bản. Ví dụ SQLite20/45/65 choCOUNT3/AVG43,33/MAX65/MIN20; phép đo30lệnh và10phút là kế hoạch, chưa có số đo thật.
+- Tất cả32ca mới “Chờ xác minh”, không gán Đạt hoặc bịa kết quả. Sáu ca D04/M03/N03/N04/N05/B05 đánh dấu tiêu chí đề xuất cần đối chiếu/chốt thiết kế; chưa khẳng định đã có guard dữ liệu lỗi, phát hiện thiết bị offline, retry/retained hoặc AUTO offline. Bổ sung lưu ý Hình4.11 chưa chứng minh toàn bộ luồngMANUAL và kết quả4.6 không mặc nhiên nghiệm thu ca mới.
+- Kế thừa A4/TNR14/giãn1,5, giữ đầy đủ đoạn phần thân/26ảnh nguồn;26bảng sau bổ sung. PDF68trang, không trang trắng/chữ tràn khổ/tham chiếu lỗi. Đã xem các trang mới, xác nhận đủ32mã duy nhất và ô ghi kết quả/minh chứng, đối chiếu125mục số trang khớpPDF; mở lạiDOCX cho cùng nội dung/phân trang. Đây là kiểm tra tài liệu, không phải32kiểm thử hệ thống đã chạy.
+- Script/JSON ca/audit/preview tại .local/iot-format-2026-12-01/testing-v1; dùng lại và dừng container riêng pj-flim-iot-format-20261201. DOCX giao SHA256 241441fdded12868830aeaca0da2c5e803b7d450c250d6c9e5317f267805c0c1. Không sửa ứng dụng phim, demo đang mở trongIDE, agent.md hoặc commit/push.
+
+## 01/12/2026 — So sánh IOTv2 với báo cáo tưới cây
+
+- Người dùng gửi Downloads/IOTv2.docx và hỏi khác gì. Đã đọc văn bản/định dạng/bảng/hình liên quan: đây là đề tài khác về kho hàng và bán lẻ thông minh (RFID RC522, HX711/IR, DHT22, LCD và MQTT Dashboard), không phải phiên bản mới của báo cáo tưới cây ESP32–Flutter–SQLite.
+- IOTv2 có3chương, phân tích yêu cầu/chỉ tiêu kỹ thuật, pinout, topic/QoS/JSON, tổng kết chương, danh mục viết tắt và20nguồn có trích dẫn; ghi100mẫu theo5chu kỳ và kết quả98–100%,149,4ms/2,1giây. Phân biệt số liệu được tài liệu tuyên bố với số liệu đã xác minh: chưa có dữ liệu từng lần chạy/source để kiểm lại. Bản tưới cây vừa giao có4chương và32ca mới chờ xác minh, có minh chứngUI Flutter/Wokwi/SQLite.
+- Lỗi cụ thể IOTv2: Bảng3.2 hàng phát hiện kệ trống/chu kỳ1 ghi20/10; yêu cầu>98% ở2.1.3 và kết quả98/100 cần thống nhất với≥98% ở2.1.4. Khổ giấy trộn Letter/A4. Không coi IOTv2 là mẫu hoàn toàn đúng hoặc tự chuyển các kết quả định lượng sang đề tài tưới cây.
+- Rà soát chỉ đọc, không sửa hai báo cáo, không gọi broker hoặc chạy kiểm thử hệ thống. Dữ liệu trích riêng tại .local/iot-compare-v2-2026-12-01; SHA256 IOTv2 3FC932EBD8B9D1DCF63EE5827D74F5A795AA2C1828F11F9955710DAC7211860D. Kết quả so sánh trả trong chat.
+
+
+## 02/12/2026 — Sửa Colab cell3 thiếu pip
+
+Người dùng gửi log thực Python3.13.16, /content/pj-flim-agent/venv/bin/python: No module named pip. Đã xác định guard cũ chỉ xem file Python tồn tại nên không sửa venv tạo dở. prepare_environment/colab_bridge đã sửa tạo --without-pip, kiểm prefix riêng, kiểm pip và phục hồi bằng ensurepip hoặc kernel pip --python; cached imports cũng phải đi qua bước pip. Không xóa venv hoặc cài package vào kernel. Lỗi có stage, log append; giữ dependency/model pins và requirements.
+
+Kiểm9unit contracts Python3.13.16 đạt; tái hiện thực venv --without-pip và sửa ensurepip/kernel-pip đều đạt trên container cùng phiên bản Python, lệnh sửa một dòng cho Colab cũng thử thành công. Nhánh ensurepip không có được mô phỏng, pip thật cài từ wheel25.3 tải trước, mạng tắt trong phục hồi, kernelpip không đổi. Hồi quy143test Python3.12 đạt với2skip widget tùy chọn, không model/encoder/provider thật. Static notebook10codecells/37bundlefiles/34Python sources/hash/source/output sạch. Notebooklocal rebuild và README/runbooktest cập nhật. Bằng chứng .local/colab-pip-fix; [báo cáo](docs/testing/colab-pip-recovery-2026-12-02.md).
+
+Docker Desktop được khởi động qua CLI để kiểm Linux; chỉ chạy container test tạm --rm, không start ứng dụng/worker/broker khác. Tải image Python3.13.16-slim và wheelpip25.3 cho test, không tải Qwen/E5, không sửa F:\demo_dgnl/DocPrep/backend/database. Chưa commit/push, chưa có xác nhận cell3 Colab đã qua hoặc runtime-report model/GPU thật. Giao lệnh repair một dòng rồi chạy lại cell3; bản local mới có tự phục hồi.
+
+
+## 02/12/2026 — Người dùng báo Qwen Colab đã trả lời và dùng GPU
+
+Sau lỗi NOTEBOOK_CELL_FAILED(default.py:118) ở cell5, đã yêu cầu chẩn đoán chỉ đọc version/tags/ps và thử llm.invoke câu OK. Người dùng gửi kết quả: Ollama0.40.16; qwen2.5:7b/Q4_K_M; tags và loaded model cùng digest845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e; context8192; size_vram5148633988byte; model_callOK/nonemptytrue. Đây là bằng chứng người dùng cung cấp về model trả văn bản và được nạp GPU, chưa report artifact được kiểm độc lập.
+
+Ghi trạng thái PARTIAL_SUCCESS, yêu cầu chạy lại cell5 để kiểm đủ text/tool/JSON/digest/GPU rồi mới6–10. Không xác định loại transport error cũ vì lần chẩn đoán đã thành công; không khẳng định chắc là timeout, không tăng timeout/giảm context hoặc bỏsmoke. Tool/JSON/E5/evaluation/reset/restore và runtime-report đầy đủ vẫn chờ. Bằng chứng tóm tắt .local/colab-model-check/user-reported-2026-12-02.json, không key/prompt/model prose. Không sửa source/migration/model pins, không chạy model trênPC hoặc commit/push trong lượt này.
+
+
+## 02/12/2026 — Colab cell8 search_catalog lỗi tham số
+
+Người dùng gửi TOOL_ARGUMENTS_INVALID ở cell8; safe steps xác nhận CATALOG/search_catalog lỗi hai lần. Chưa có args/ValidationError gốc, không khẳng định fieldlimit sai kiểu; catch cũ còn gom lỗi thực thi vào cùng mã. Đã sửa MovieAgent mô tảschema/prompt/allowlist, feedback field_errors+expected_schema không input/rawexception, strictvalidation không đổi. Retry một vòng theo response, tối đa4model/6tool/deadline120s vẫn giữ; execute error riêngTOOL_EXECUTION_FAILED/fatal. Cell8 hiện safe tool_errors, result thất bại được bỏ. Không nới ID/evidence hoặc gọi nguồn ngoài trong CATALOG.
+
+Thêm12regression cases mới, gồm ChatOllama thật/HTTPX mockedNDJSON invalid→schemafeedback→valid→grounded. Toàn suite155tests0failure/0error/2skipoptionalwidget; không Qwen/E5live trong suite. Artifacthotfix .local/colab-tool-fix/repair-agent-tools-colab.py đã thử vớichildNotebookSession thật: sourcehashknown/backup/atomic đúngagent.py/reload, idsmodel/index/catalog fixturegiữ nguyên, idempotent và từ chốiunknownedit; không mạng hoặc modeldownload. Rebuildnotebook10cells/38bundlefiles/35Pythonsources/hashsourceoutput sạch. Bằng chứng .local/colab-tool-fix/test-reports vàrepair-check.json; [hướng dẫn](docs/testing/colab-tool-arguments-2026-12-02.md).
+
+Giao hotfix uploadmộtfile vàchạylại8, không cần tải lạiweights/reset. Chờ kết quảColab/fieldgốc/reportđầyđủ, chưa đánh dấuAGdone. Source/app/schema/backend/Fdemo/DocPrep không sửa ngoài agent/notes, khôngcommit/push, không tảiQwenE5Windows.
+
+
+## 02/12/2026 — Sửa finish_answer thiếu status sau khi search đã chạy
+
+Ảnh người dùng: search_catalog OK/duration_ms35; finish_answer TOOL_ARGUMENTS_INVALID, field_errors status/missing. Đã đổi status thành trường tùy chọn của tool và tính FOUND/EMPTY từ picks. Giữ explicit conflict rejection, schema strict, picks/evidence bắt buộc, kiểm title/snapshot/evidence đúng lượt và budgets. Thêm10test, gồm ChatOllama adapter mockedNDJSON thiếu status; toàn suite165tests0failure0error2skipoptionalwidget, không Qwen/E5live.
+
+Hotfix .local/colab-tool-fix/repair-agent-tools-colab.py tạo lại, nhận hash gốc353492d..., bản tool trước527767a..., mới bf7d2c0...; test realchildNotebookSession cả hai upgrade, reload/statusoptional/fixtureobjectIDs/backup/idempotent/unknownedit đạt. Notebook rebuild10codecells39bundlefiles36Pythonsources/hashsourceoutputs sạch. Người dùng cần upload lại bản mới và chạy cell8; giữ weights/index, không restart. Chưa fullColabacceptance, không push hoặc đổi mainplan AGdone. Bằng chứng và hướng dẫn docs/testing/colab-tool-arguments-2026-12-02.md, private reports .local/colab-tool-fix.
+
+
+## 02/12/2026 — Nhận runtime-report Colab, kiểm16/16điều kiện đạt
+
+Người dùng cung cấp Downloads/runtime-report (1).json, timestamp04:15:56UTC/schema2. CLIcheck-colab-acceptance exit0/REPORTED_DEMO_CHECKS_PASSED16/16. Report: Python3.13.16/Linux/T4, Qwen2.5:7b/Ollama0.40.16/digestloadedkhớp/GPUoffload5,15GB/context8192; text/tool/JSONsmoketrue; E5revisionpins/shape4×384. Contract134test0error0failure2skip,3/3democasesgrounded(6,015/5,620/6,409giây), initialFOUND. Đây là báo cáo người dùng, không điều khiển/quan sát Colab trực tiếp.
+
+Báo cáo không chứa tên/lýdoskip hoặc sourcebundlehash;134khác165testlocal, không coi test mới đã chạyColab. Livecatalog/OMDb/TMDB/webfalse, demo=true. FinalAcceptancePENDING_MANUAL_REVIEW: kiểmngônngữ/ngữnghĩa,outputskipvàresetrestore. Bảnreport/CLIresult/provenancehash lưu riêng .local/agent-acceptance/2026-12-02; cập nhật docs/testing/colab-acceptance-2026-11-25.md vàagent.md. Không code/migration/modelpins/AGDONE hoặc commit/push.
+
+## 03/12/2026 — Nhập listtest.xlsx vào database và bộ dữ liệu Colab
+
+Người dùng chọn cảDBwebsite vàdatasetColab. Đã đọc4hàngExcel+ảnhF:\imangee, giữfilegốc. TạoSpider-Man:BrandNewDay2026,Hitpig!2024,HarryPotterandtheChamberofSecrets2002,YunmengRomance2026;4MOVIE/4tậpmetadataDRAFT,38person/38credit;23→27titles,231→235episodes,14genresgiữ,videoassets4/uploadintents4giữ. Read-onlyDB đối chiếu tên/năm/creditsrole/synopsis/countries, oldtitles/episodeskhớpbaseline; chạy lạicreated0/resumed4/newPeople0,logout204. APIlocal đãstart3000, khôngworkers mới.
+
+Workbook thiếuplot; mô tả ghi facts test, không bịa cốt truyện/điểm; Yunmeng khôngdirector, ÂuMỹkhôngquyUS, VietsubkhôngoriginalLanguage. Cloudinary401 khiến4posterchưa upload/gắnDB; asyncđềnghịcậpnhật.env.api.local còn chờ. Nhậpmetadatađạt nhưnglôposterchưaDONE. Retryprivate .local/catalog-import/listtest-2026-12-03/retry-posters.mjs giữETag/khôngghiđè; nhánh401updated0đãthử, nhánhthànhcôngchưanghiệmthu.
+
+Thêm nguồn notebookpj-flim-test-catalog, khôngpubliclink/testflag rõ; DBdraft khônglộAPIpublic. DatasetUUIDkhớpDB ở .local/agent/listtest/catalog.snapshot.json, loaderload-listtest-colab.py/manifest. LoadergiữQwen/AgentErroridentity, backupmodules/reportcũ, invalidatesearch/result; người dùnguploadloader rồi7–8. Newnotebook10cells40files37Pythonsources/hash sạch.7tests mới;toànsuite172/170đạt2skipwidget0error; realchild/FAISS+fixture tìmđúng4UUID,checkpointroundtrip/idempotent/unknowneditrefused. KhôngQwen/E5livePC hoặc kiểmColabdatasetthật. Reportdemo134test3casegiữnguyên, AG/EXTchưaDONE. Docs/testing/listtest-import-2026-12-03.md; privatebằngchứng .local/catalog-import/listtest-2026-12-03. KhôngsửaDocPrep/Fdemo, khôngmigrations/frontend/APIroutes/credentials/commit/push.
+
+## 03/12/2026 — Hoàn tất4ảnh bìa listtest
+
+Người dùng cung cấp tài khoản Cloudinary ảnh mới, ping thành công. Lưu credential duy nhất trong .env.catalog-images.local/Git ignored, không đưa vào source/docs/Colab. Do account khác cloud/key trong video expected_policy, giữ cấu hình video/API/worker/web mặc định và thêm tham chiếu ảnh có cloud riêng cloudinary-image/<cloudName>/<publicId>. Frontend helper chỉ URL image HTTPS fixedhost, validate ref/path/width; API/schema không đổi.
+
+Đã upload4WebP, gắn đúng4title bằng ETag/admin audit. CDN200; Chrome thật4/4ảnh tải được,0pageerror, legacy refs vẫn cloud mặc định; logout204. Retryimagesupdated0/alreadyAssigned4; nhập lạicreated0/resumed4/newPeople0/newGenres0/posterPending0/passedtrue. DB4phimDRAFT,27titles/235episodes/38people/38credits, videoassets4/uploadintents4giữ.7Node helper tests/webtypecheck+Vitebuild đạt; không toàn bộhồiquy API/worker hoặc playbacklive. Colab dataset/loader/hashes không đổi, chưa Qwenlive dataset4phim. Cập nhật docs/testing/listtest-import-2026-12-03.md, docs/frontend.md vàagent.md; privateevidence trong .local/catalog-import/listtest-2026-12-03. Metadata+poster nhậpExcel hoàn tất, khôngvideo/publication/commit/push.
+
+
+## 03/12/2026 — User xem được thông tin phim chưa có video
+
+Theo yêu cầu mới, triển khai metadataOnly=true khi xuất bản title bằng API hiện có; mặc địnhfalse vẫnrequireplayable, episodeflagtrue422. catalogTitle/statusPUBLISHED cho metadata, publicTitle/playback-ready dùngavailability vàpersonalizedfeed, publicEpisode/assetReady nguyên. Cậpnhật7service metadata, DTO/Swagger/PublicTitle+AssistantCardhasPlayableVideo, admincheckbox, nhãn Chưa cóvideo/card/detail/chatbot vàdisablewatch. Batchpublishvẫnstrict, healthfiltercodegiữnhãnđãhiểnthịchưacóvideo.
+
+50checks mới(privacy/auth/ETag/type/default/metadata/feedback/watchlist/episode/HLSbackup/playbackdenial) trongfullsuite2833đạt,gồm275frontend/1099security/342viewer;237assistantchecks(46feedback)đạt. TestsDBtạmkhôngđụngpj_flim,workerfalse. Initialtestfixtuređặt saurevocation/responsefield/validplaybackheaders/published_at được chỉnh đúng trước khi suite đạt; không đổi productvalidation đểlàmtestxanh. API/webbuild+OpenAPIđạt.
+
+ĐãrestartđúngAPIlocalvàpublish4titlelisttest quaadminAPI cómetadataOnly/IfMatch/reason/audit;4episodetechnicalvẫnDRAFT/nullasset,only4publication/version/timestampsđổi,23titleskhác/235episode/4assetsgiữ. APIanonymous4detail/search200+hasPlayablefalse,seasons[],playback404. Chromeanonymous4thẻ/4ảnh/detaildisablewatch/nowatchlinks0playbackrequests0pageerror,mobile390pxkhôngoverflow. Bằngchứng .local/catalog-preview-2026-12-03; docdocs/api/metadata-catalog.md, mainplan2.44. Importer cũtừchốiresumePUBLISHEDđúngguard;khônghạphimvềDRAFT. DatasetColab4UUIDgiữ,khôngQwenlive/worker/prod/commit/push.
+
+## 03/12/2026 — Qwen local cho chatbot website
+
+Người dùng chọn tải model trên máy để website dùng local, thay lựa chọn trước chỉ Colab. Đã khởi động Docker Desktop, cài image Ollama0.40.16 pin manifest amd64 a372a1c0d1e15b68e9521189785c3ca17795c26c2356f8b1b10122cfb59ed0d7, tải qwen2.5:7b Q4_K_M 4683087332bytes/digest845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e. RTX3050Laptop6GB/RAM16GB; smoke tiếng Việt/tool/JSON thật đạt, context4096, VRAM4199263764bytes; ollama ps ghi18%CPU/82%GPU, không tuyên bố GPU100%. Cold smoke78.593s. Model volume pj-flim-assistant-models/network pj-flim-assistant-local có nhãn dự án; không host port11434. Python8010 chỉ127.0.0.1. Không cài Ollama native Windows hoặc model vào Git/Colab.
+
+Thêm Install-AssistantModelLocal.ps1, configure-assistant-local-model.mjs, assistant-model-smoke.py và npm assistant:model:setup/assistant:start:local. Tải lớp đã có được dùng lại; kiểm nhãn/image/mount/ports, secrets giữ nguyên, chỉ bật engine sau smoke/digest/GPU. Lần đầu PowerShell đọc ExitCode null sau WaitForExit gây báo lỗi giả dù tải xong; đổi Start-Process -Wait -PassThru, chạy lại nhánh existing/cached thành công. Đã cấu hình private ENGINE=OLLAMA, build/start API/Rabbit/Python/assistant worker; không đổi DB schema/API/quyền/media.
+
+Live ban đầu lặp search/details rồi hết budget hoặc JSON HELP thiếu helpIds. Đã giới hạn pha đọc và pha chọn JSON khi đủ dữ liệu/tối đa lượt4; schema bắt buộc đủ trường, ID enum chỉ evidence quan sát, cấm entity-array khi không có bằng chứng, giữ limit; bỏ run UUID nội bộ khỏi prompt. Validator ownership/evidence/filter/version và max4model/6tool/120s giữ; không fallback CATALOG giả là Qwen. Thêm4 regression cases (tổng website28). 176 Python tests:174 đạt/2 optional widget skip/0 lỗi với /content tmpfs giả lập Colab; lần gọi suite thiếu /content ban đầu chạm COLAB_LINUX_REQUIRED, sửa môi trường kiểm thử chứ không nới guard. Offline tests vẫn dùng fixtures, không gọi đây là176 model live.
+
+Bản cuối4 API case thật qua API/outbox/RabbitMQ/Node/Python/Qwen/gateway: search Hitpig/feedback/FAQ/EMPTY đềuSUCCEEDED engineOLLAMA, khoảng6.15–12.419s; logout204. Chrome thật thêm1 lượt website engineOLLAMA, đúng phim metadata/chưa cóvideo, khôngoverflow390px/0pageerror/logout204. Reports/screenshot/log riêng .local/assistant/model, probe capability tạm đã thay bằng{}. JSON feedback kiểm có dữ liệu nguồn; không suy ra OMDb/TMDB live/điểm thực đã sẵn sàng. Notebook build10cells/40files/hash c4a621e1680c3ccb3eb62322799114905be6f53622509d0cb0f527c15479fc13; chỉ đồng bộ source, không chạy lại Colab/Qwen/E5. Runbook docs/api/assistant-local-model.md; mainplan2.45/agentplan1.12. Chưa load/HA/production, còn các gate manual Colab/provider; không AGDONE/commit/push hoặc sửa dự án khác.
+
+
+## 03/12/2026 — Cải tiến chatbot theo bốn phần đã được người dùng chọn
+
+Đã làm bộ lọc UI kind/year/genre/country, câu tìm tên/browse rõ ràng, bỏ context khi tìm mới, chọn card/số thứ tự và similarity metadata. candidateTitleIds chỉ server dựng từ parent cùng owner, tối đa5 ID giữ order; filters kế thừa khi omit, {} xóa. Candidate bị gỡ trả CONTEXT_CHANGED, không shift số. search_catalog thêm similarTo UUID/playableOnly boolean nội bộ; Jaccard genre0.75/normalized people0.20/year0.05, bắt buộc giao genre/person và loại nguồn. Dependency source version/publication revalidate cả complete/GET; không bảng/API/quyền mới.
+
+Qwen vẫn inference/JSON, không fallback CATALOG. Chuẩn bị các intent rõ trước model; schema tập nhỏ giữ ID/order/proof/kind và kiểm lại output. Live phát hiện browse bị search nguyên câu, thiếu TITLE proof, model tự trả NEEDS_INPUT, và thêm avoidSpoilers/playableOnly sai vào tool. Đã sửa routing/schema/prompt/availability intent, giữ strict DTO trước override. Giữ max4model/6tool/120s, auth/session/lease/evidence/version/spoiler policy. E2E cũ giả định Alpha đứng đầu browse được sửa bằng bước tìm tên, không nới product validation.
+
+194 Python:192pass/2skip widget/0fail;60 labelled routing subcases trong1test,46 website tests. Backend334 gồm38 Chrome/quorum queue/Python CATALOG E2E/46feedback/19conversation, database dùngmộtlần59tables. 7API Qwen live SUCCEEDED (6.228–15.520s) +1câu Harry Potter tựnhiên11.369s +4lượt Chrome Qwen filter/context/feedback/similar/clear,0pageerror/nooverflow390px/focus/logout204. Không coi fixtures là inference/provider live; feedback kiểm cấu trúc/trạng thái, không cam kết mọi điểm đã có. API/webbuild/typecheck đạt; hls chunkwarningcũ. Notebook10cells42files39py/hash5b444a57b929d25ae5d7f62d6868e9dd956a07297e956c6c9c64bd26b88b6cb5/sourceAST/output sạch; không chạy lại Colab. Artifacts .local/assistant/conversation và .local/assistant/tests. Runbook docs/api/assistant-conversation.md; test report docs/testing/assistant-conversation-2026-12-03.md; mainplan2.46/agentplan1.13/websiteplan1.2. Còn E5/liveindex/privatepersonalization/Colab đủgate/nguồnlive/loadHAproduction; không AGDONE/commit/push hoặc sửa dự án khác.
+
+
+## 03/12/2026 — Đang triển khai chatbot search v2 (6 phần được người dùng yêu cầu)
+
+Đã có intent.ts khoảng năm/đa thể loại/loại trừ/quốc gia/refinement, search fuzzy/Damerau + E5 CPU private8011/pinned revision + vector LRU/cache theo hash text. AssistantService lưu plan/searchState server-owned, worker fast-results bằng CATALOG thật, prefetch4 + serialize Qwen; UI filtersDirty để kế thừa/xóa đúng, thêm giải thích/bộ lọc/mode/timing và phản hồi UP/DOWN/reason qua PUT owner-only. Migration movie-assistant-search-v2.sql thêm cột assistant_runs.user_feedback/constraint; đã áp dụng local, 59 bảng giữ. Prisma generate/build API/web đạt. Python198(196pass/2skip),30logicchecks; API427(72v2) đạt chưaE2E mới cuối. Benchmark200biếnthể=50basecasesx4:80/80filter,120retrieval; baselineRecall5=.90→hybrid=.975, contentRecall5=.925, retrievalp95~49.7ms (synthetic, không latencyweb). E5thật10topicRecall1=.8/Recall5=1; deps CPU/runtime vàweights riêng .local/assistant, khôngGit. Cài pip đầu thiếuconstraint Torch đã dừng đúngcontainer, cài lại torch2.9.1+cpu/SBERT6.3.0/transformers5.0.0/hub1.3.0/numpy2.2.6. E5startupcold vượt45s nên readinessloop240; đãsmokeCPUthật, modelreadonly/offline khi serve. Đang chạy E2E ởsession36943 và restartlocal mới; còn nghiệm thu API/browser/model/latency, exportSwagger/notebook và docs/planfinal, không coi hoàn tất/production/Colab hoặc push.
+
+## 03/12/2026 — Hoàn tất sáu phần chatbot search v2
+
+Theo yêu cầu “làm các phần trên”, đã triển khai bộ lọc khoảng năm/đa thể loại/loại trừ/country, fuzzy Damerau + E5 CPU, fast Node CATALOG qua queue, refinement giữquery/filter, benchmark và UX reasons/filter/time/UPDOWN+reason. Rbac/session/proof/version/lease/budget giữ; user không cấp fastplan/engine/candidates. Feedback JSON cộtmới assistant_runs.user_feedback owner-only/SUCCEEDED/idempotent/retention7d, schema59bảng giữ; Swagger126ops/98paths, Prisma generate/buildAPIweb đạt.
+
+E5 thật intfloat/multilingual-e5-small revision614241f622f53c4eeff9890bdc4f31cfecc418b3,CPU384d/private8011, Torch2.9.1+cpu/SBERT6.3/transformers5.0/hub1.3/numpy2.2.6; offlineweights readonly khi serve. VectorsLRU4096/hashtext+revision, rankingLRU100/TTL60/queryeligibletext; singleflight; chỉpublicmetadata, khôngreviewbody/privatehistory. Không ANN/indexworker/HA. Bỏblindspot1000mới nhất, vẫnfull eligible scan cầnbenchmarkcataloglớn.
+
+199Python197pass2widgetskip,30logic,495API/E2E(82v2/50Chromequeue)đạt. Benchmark200=50basecuratedx4:80/80filter,120retrieval; baselineRecall5=.90→.975/MRR=.9278,contentRecall5=.925 (synthetic, khôngrealuser). Retrievalp9535.09ms khônggồmqueue/Qwen. E5riêng10topics top1.8/top5 1. 8fastAPI +1Qwen thậtđạt; fastp50959/p951341ms gồmqueuepoll, Qwen10298msvàfastđồngthời1341msxongtrước. Browser4fast/passfeedbackpersisted/contextinherit/clear/typo/0pageerror/nooverflow390px/logout204; đãsửaCSSadvancedfilterfields vàhiểnthịtotalDurationMs thayvìexecution0.0s. Key/providerlivekhôngsuyra từfixturefeedback.
+
+Các lỗi phát hiện: parserphimbo/lecountry, strictmetadataunknownexclusions, Qwen kind=movie (trảliteralenum/schema cho1repair, khôngcoerce), coldE5readiness45s→120s, testlivehardcodedlabelKinhdị khácDBKinhDị (dùngslugthực), chọnphimnày sau2cards phải cócontext (guardđúng), APIrestartđợiready. Auto review từngchặnchunkoverwritecatalog vìfiledở; source nguyênvẹn/tscđạt, áp dụngbảnvá nhỏcómarker duy nhất saukiểmchứng; khôngbypass/tổnthấtdữliệu/khôngcònblock.
+
+Notebook10cells44files41py/hashb4eea11eca61aca50b1067394ca34bba2be117e64108c8a57a5aaf16d35384ef AST/source/hash/outputđạt, khôngchạyColabmới. Reports/runtimeprivate .local/assistant/upgrade2 và .local/assistant/tests; docs/api/assistant-search-v2.md, docs/testing/assistant-search-v2-2026-12-03.md; mainplan2.47/agent1.14/website1.3. Còn real-user eval/negativeexampleslớn, ANN/indexbền/privatepersonalization/searchweb/neuralreranker/tựhọcfeedback/loadHAproduction/Colabmanualgates. Không AGDONE, commit/push hoặc sửa dự án khác.
+
+## 03/12/2026 — Sửa “hi” bị hiểu thành tìm phim
+User gửi ảnh lời chào hi trả Chưa tìm thấy phim/Tra cứu nhanh. Nguyên nhân thiếu intent xã giao; planner còn ép SEARCH khi có filters. Đã thêm conversation.ts với greeting/thanks/goodbye/capabilities toàn câu, chạy conversationPlan trước search bất kể FAST_PATH. HELP chat-* static/do server định nghĩa, exactarticle không kéo nhầm quality qua token chat; vẫn queue/lease/tool/proof/complete và engineCATALOG, không giả Qwen. Strip prefix chào/cảm ơn chỉ trước yêu cầu rõ; tên Hello/Hi trong tìm rõ/ngoặc kép không bị nuốt. UI Phản hồi nhanh, ẩn đánh giá và chip lọc cho xã giao; sửa dấu !:/?:.
+
+Sửa parent social giữ candidateIDs từ options server-owned và searchState/query/filter. Chuỗi search→hi→thanks→phimthứhai/refine đạt, singlecontext đạt; ownership404 và phim bịẩn409 vẫn chặn. Giới hạn depth/rate/auth/proof/version không đổi. 177logic và733backend/E2E đạt(240searchv2/50Chromequeue/PythonCATALOG),59bảng giữ. Chrome live7lượt SUCCEEDED với DB website: hi+year1901/chức năng/browse/chào/ordinal đúngHarryPotter/refineplayable/thanks; khôngfeedback/chip ởchào,0pageerror/nooverflow390px/logout204. Artifacts .local/assistant/greetings/browser.json/ảnh và .local/assistant/tests/backend-result.json. API/webbuild đạt, API restart process17388; warninghlschunkcũ. Không đổiPython/notebook, không chạy lại model/Colab hoặc gọi testsfixture làinference.
+
+Mainplan2.48/agent1.15/website1.4, runbook/testreport searchv2 đã bổ sung. Router xã giao giới hạn, không bảo đảm mọi câu tự nhiên; câu khác dùng luồng hiện có. Không migration/API/quyền mới, không commit/push hoặc sửa dự án khác.
+
+## 03/12/2026 — Chuẩn bị push và viết lại README
+Người dùng yêu cầu up code GitHub và viết lại readme, đúngroot E:\pj-Flim/remoteorigin project_flim/main. Đã viết lại README399lines mô tả tính năng thực tế, stack/kiến trúc, nguồn, migration7bước/bootstrapadmin/localcredentials, media/analytics, Qwen/E5website và notebookColab,API/database59bảng126ops98paths,tests/troubleshooting/roadmap/giới hạnCDN/noRedis. Sửa intro READMEagent cũ cho đúng đãcóQwenlocal.
+
+Fetch remote trướcpublish:HEAD615e976,origin/main9019b68(Colabmetadataonly). So sánh tấtcảcell:remotesource khôngđổi/output0, tích hợpmetadata cùnglocalsourcebundlehiện hành; staticcheck10codecells44files41py/sourcehashb4eea11eca61aca50b1067394ca34bba2be117e64108c8a57a5aaf16d35384ef đạt. Không bỏcommitremote/forcepush. Danh sáchchuẩnbị95fileproject; tài liệuBloom/IoT/đánhgiánănglực ởroot đểnguyênngoàistage. Scan knownlocalsecret/JWT/GitHubtoken/privatekey khôngfinding, khôngclaimhistoryaudit.
+
+Chạy lại177logic+34Node+199Python(197pass2widgetskip)đạt;README22npmlệnh/11khốiPowerShellsyntax/liênkếtnộibộ/OpenAPI126ops98pathsđạt. Backend733/7Chrome từlượtsửahello ngaytrước làbằngchứngriêngkhôngchạylạitronglượtREADME. Chưa đổimigration/credential/runtime hoặc push tại thời điểm ghi dòng này; sẽ ghi commit và kết quả đối chiếu remote sau publish.

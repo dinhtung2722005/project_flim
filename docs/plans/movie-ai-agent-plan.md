@@ -1,11 +1,12 @@
 # Kế hoạch xây dựng AI agent cho pj-Flim
 
-Ngày: 13/11/2026. Cập nhật: 25/11/2026 — Asia/Saigon. Phiên bản: 1.11.
-Trạng thái: **COLAB_AGENT_IMPLEMENTED / WEBSITE_CATALOG_RUNNING — chờ inference Qwen/E5 trên Colab thật**.
+Ngày: 13/11/2026. Cập nhật: 03/12/2026 — Asia/Saigon. Phiên bản: 1.15.
+Trạng thái: **WEBSITE_OLLAMA_LOCAL_VERIFIED / COLAB_REPORTED_DEMO_CHECKS — các gate nghiệm thu đầy đủ còn mở**.
 
-Người dùng chọn **Google Colab làm môi trường thử agent**, thay cho chạy model trên máy Windows. Giữ **Qwen2.5:7b qua Ollama bên trong runtime Colab**, LangChain và RAG/search. Yêu cầu mới “giúp tôi build agent” cho phép triển khai PoC. Đã tạo notebook/source/exporter/tests theo mục16. Chưa chạy Colab/Qwen/E5 thật, không cài model Windows. Website có CATALOG baseline/backend/UI/queue theo mục19; các nhánh model live/nguồn ngoài/cá nhân hóa vẫn dự kiến.
+Người dùng giữ Google Colab để thử notebook và ngày03/12 chọn thêm Qwen local cho chatbot website. Website đã có endpoint Ollama riêng trên máy qua Docker GPU; model Qwen2.5:7b dùng LangChain/tools gateway và JSON selection có bằng chứng. CATALOG vẫn là chế độ tra cứu cấu hình riêng, không giả làm LLM. Report Colab người dùng cung cấp đã qua16 kiểm tra tự khai demo, nhưng nghiệm thu manual/reset/nguồn thật còn mở; việc chạy Qwen website không hoàn tất các gate Colab/E5.
 
-Lộ trình tích hợp website: [12 bước build chatbot đọc dữ liệu pj-Flim](website-chatbot-implementation-plan.md). Đã triển khai baseline CATALOG theo mục19; lựa chọn mới nhất ưu tiên hoàn thiện notebook Colab khi chưa endpoint model.
+
+Lộ trình tích hợp website: [12 bước build chatbot đọc dữ liệu pj-Flim](website-chatbot-implementation-plan.md). Đã triển khai baseline CATALOG theo mục19; ngày03/12 bổ sung endpoint Qwen local cho website, giữ notebook Colab độc lập.
 
 Liên quan: [plan chính](movie-streaming-platform-plan.md), [nghiên cứu nguồn review](../design/external-ratings-reviews-research.md). Agent hỗ trợ REC và EXT nhưng không thay thế các backlog đó.
 
@@ -682,3 +683,32 @@ Cell9 có3case demo qua model/encoder của phiên (exact title, series/year, y�
 ## 25/11/2026 — Chuẩn bị nghiệm thu Colab
 
 Đã kiểm notebook source/hash/AST và bổ sung CLI agent:acceptance để đọc runtime-report schema2, GPU offload/digest/dependency pins/3case grounded. Report là dữ liệu tự khai, không chứng thực Colab; finalAcceptance luôn PENDING_MANUAL_REVIEW cho đến khi xác nhận report từ runtime của người vận hành, xem tiếng Việt/semantic và reset-restore. Không kết nối được phiên Colab; chưa có report thật, không tải model PC hoặc chuyển AG thànhDONE. [Biên bản](../testing/colab-acceptance-2026-11-25.md).
+
+
+## 03/12/2026 — Catalog metadata chưa có video
+
+Website chatbot đọc title PUBLISHED metadata qua catalogTitle, thêm evidence/card hasPlayableVideo; false không cấp episode/watch hoặc khẳng định phátđược. Publicepisode/readiness vàfingerprint/version revalidation giữ; chưa chạy modelwebsite/Colab thật trên4titlemới.237assistantchecksfixturesđạt, AG giữIN_PROGRESS. Xem docs/api/metadata-catalog.md; nguồn test Colab riêng vẫn không tự biến thành catalog public/playback quyền.
+
+## 20. Qwen local website — 03/12/2026
+
+Đã tải/chạy Qwen2.5:7b Q4_K_M/Ollama0.40.16 bằng Docker GPU trên máy; không public model API. [Runbook](../api/assistant-local-model.md). Lệnh setup resume/kiểm digest/text/tool/JSON trước khi chuyển engine; trọng số lưu volume riêng. Pha đọc có giới hạn và pha chọn JSON/schema ID quan sát, backend vẫn kiểm proof/version/quyền.
+
+176 Python tests (174 đạt,2 skip widget) là fixtures/contract;4API câu hỏi và Chrome desktop/mobile đã chạy Qwen thật trên catalog local. Đây không phải benchmark chất lượng/tải hoặc nghiệm thu E5/Colab mới. Không chuyển AG/EXT DONE; tiếp tục manual Colab/checkpoint/real-source, benchmark chất lượng và production gates.
+
+## Hội thoại website theo plan — 03/12/2026
+
+Đã triển khai bộ lọc kind/year/genre/country, câu duyệt catalog rõ ràng, bỏ ngữ cảnh phim cũ khi tìm tên mới, lựa chọn theo số thứ tự và yêu cầu làm rõ khi nhiều phim. UI có nhãn số, Chọn phim này và Phim tương tự. IDs lựa chọn do server dựng từ parent cùng owner; refetch và giữ publication/filter/version gate.
+
+Similarity baseline dùng Jaccard thể loại/đoàn phim và khoảng cách năm, loại phim nguồn; dependency của nguồn được revalidate ở complete/GET. Đây là phần content-based cho chatbot, không hoàn tất E5 retrieval hay cá nhân hóa.
+
+Bổ sung bộ câu routing có nhãn, unit contract, API/database/Chrome/queue và smoke Qwen local; xem [nghiệm thu](../testing/assistant-conversation-2026-12-03.md). Chỉ các phần trên đã được xử lý; AG07/indexsync, private personalization, nguồn live/Colab đầy đủ và production/load/HA còn mở. Không chuyển toàn bộ AG thành DONE.
+
+
+## Search v2 website — 03/12/2026
+
+Đã thêm intent nhiều điều kiện/refinement, Damerau/lexical + E5 CPU live (khác notebook FAISS), nhánh Node CATALOG nhanh được ghi/hiển thị đúng engine, giới hạn Qwen một lượt và worker prefetch4, schema repair an toàn, UI reasons/filter/time/feedback. Backend vẫn kiểm session/proof/filter/version, không gửi body review/lịch sử riêng tư. User feedback có PUT owner-bound và cột JSON riêng trong assistant_runs.
+
+Có benchmark200biếnthể curated và kiểm thử API/Chrome/queue/model/embedding tách riêng, theo [báo cáo](../testing/assistant-search-v2-2026-12-03.md). E5 website đã có inference local; chưa ANN/index bền/worker sync hoặc đánh giá chất lượng real-user/tải. Các mục E5 website trước đây là lịch sử. AG/REC/EXT đầy đủ không chuyển DONE; private personalization/searchweb/Colab manual gates còn mở.
+
+## Sửa nhận diện lời chào website — 03/12/2026
+Lời chào không phải truy vấn catalog. Node nhận diện hoàn chỉnh một số câu Việt/Anh thông dụng trước phân tích bộ lọc, kể cả khi fast path tắt. Câu trả lời từ HELP server có proof/version như cũ, engine CATALOG đúng thực tế; không gọi đây là Qwen inference. Lượt xã giao giữ query/bộ lọc/candidate IDs server-owned để hỏi tiếp theo số thứ tự; vẫn kiểm lại owner/publication/depth. Tên phim Hello/Hi trong yêu cầu tìm rõ hoặc dấu ngoặc kép không bị nuốt. 177 logic/733 backend-E2E và 7 lượt Chrome local đạt. Không đổi Python/notebook hoặc gate Colab. [Chi tiết](../api/assistant-search-v2.md).

@@ -1,3 +1,4 @@
+import { runMetadataCatalogChecks } from "./metadata-catalog.integration";
 import { runEncodingChecks } from "./encoding.integration";
 import { runPaginationChecks } from "./pagination.integration";
 import { runAuthSecurityChecks } from "./auth-security.integration";
@@ -323,6 +324,9 @@ async function main() {
       auditorToken = (await login(auditor)).accessToken,
       adminToken = (await login(operator)).accessToken,
       memberToken = (await login(member)).accessToken;
+    const metadataCatalogChecks = await runMetadataCatalogChecks({ api, fixtures, rootToken, editorToken, memberToken });
+    checks += metadataCatalogChecks;
+
     problem(
       await api("get", "/api/v1/admin/titles", memberToken),
       403,
@@ -991,6 +995,7 @@ async function main() {
           frontendChecks,
           viewerIncluded: true,
           viewerChecks,
+          metadataCatalogChecks,
           paginationChecks,
           workerIncluded: process.env.PJ_FLIM_TEST_WORKER === "true",
           database: "isolated temporary PostgreSQL",

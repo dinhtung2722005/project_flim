@@ -38,8 +38,14 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       countries: array(str),
       language: { ...str, nullable: true },
       version: str,
+      hasPlayableVideo: {
+        type: "boolean",
+        description:
+          "Published metadata can be returned when false; no playback access is implied.",
+      },
       synopsis: str,
       url: str,
+      matchReasons: array(str),
     },
     ["id", "name", "kind", "year", "url"],
   );
@@ -116,6 +122,13 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       episodes: array(ref("AssistantEpisode")),
       sources: array(ref("AssistantSource")),
       warnings: array(str),
+      appliedFilters: ref("AssistantFiltersDto"),
+      notices: array(str),
+      retrieval: obj({
+        method: { ...str, nullable: true },
+        query: { ...str, nullable: true },
+        cacheHit: { type: "boolean" },
+      }),
     },
     ["kind", "answer", "cards", "episodes", "sources", "warnings"],
   );
@@ -141,8 +154,38 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       errorCode: { ...str, nullable: true },
       result: { ...ref("AssistantResult"), nullable: true },
       engine: { ...str, enum: ["CATALOG", "OLLAMA"], nullable: true },
+      userFeedback: { ...ref("AssistantUserFeedback"), nullable: true },
+      durationMs: {
+        type: "number",
+        nullable: true,
+        description: "Execution time after claim.",
+      },
+      totalDurationMs: {
+        type: "number",
+        nullable: true,
+        description: "Time from creation to completion, including queue wait.",
+      },
     },
     ["id", "status", "message", "createdAt", "expiresAt"],
+  );
+  schemas.AssistantUserFeedback = obj(
+    {
+      rating: { ...str, enum: ["UP", "DOWN"] },
+      reason: {
+        ...str,
+        nullable: true,
+        enum: [
+          "NOT_RELEVANT",
+          "WRONG_FILTER",
+          "MISSING_DATA",
+          "TOO_SLOW",
+          "OTHER",
+          null,
+        ],
+      },
+      updatedAt: time,
+    },
+    ["rating", "reason", "updatedAt"],
   );
   schemas.AssistantCapabilities = obj(
     {
@@ -151,6 +194,8 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       scope: { ...str, enum: ["PUBLIC_CATALOG_HELP_AND_FEEDBACK"] },
       retentionDays: { type: "integer", enum: [7] },
       maxContextTurns: { type: "integer", enum: [5] },
+      fastPath: { type: "boolean" },
+      semanticSearch: { type: "boolean" },
     },
     ["enabled", "engine", "scope", "retentionDays", "maxContextTurns"],
   );
@@ -167,6 +212,12 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
         content: { "application/json": { schema } },
       };
   };
+  response(
+    "/assistant/runs/{id}/feedback",
+    "put",
+    200,
+    ref("AssistantUserFeedback"),
+  );
   response("/assistant/capabilities", "get", 200, ref("AssistantCapabilities"));
   response("/assistant/runs", "post", 202, ref("AssistantRun"));
   response("/assistant/runs/{id}", "get", 200, ref("AssistantRun"));

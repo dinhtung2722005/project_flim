@@ -99,6 +99,8 @@ export const publicEpisode = (e = "e", a = "a", t = "t") =>
   e +
   ".publication_status='PUBLISHED' AND " +
   assetReady(a);
+// Public metadata is independent of video readiness; playback uses publicEpisode.
+export const catalogTitle = (t = "t") => t + ".publication_status='PUBLISHED'";
 export const publicTitle = (t = "t") =>
   t +
   ".publication_status='PUBLISHED' AND EXISTS(SELECT 1 FROM movie.episodes ve JOIN movie.video_assets va ON va.id=ve.active_asset_id WHERE ve.title_id=" +
@@ -124,4 +126,4 @@ export const titleFields = (t = "t") =>
     "published_at",
   ]
     .map((f) => t + "." + f)
-    .join(",") + ",COALESCE((SELECT sum(vs.qualified_views) FROM movie.title_daily_stats vs WHERE vs.title_id="+t+".id AND vs.definition_version=2),0)::text AS view_count";
+    .join(",") + ",COALESCE((SELECT sum(vs.qualified_views) FROM movie.title_daily_stats vs WHERE vs.title_id="+t+".id AND vs.definition_version=2),0)::text AS view_count" + ",(" + publicTitle(t) + ") AS has_playable_video";

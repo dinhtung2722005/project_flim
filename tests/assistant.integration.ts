@@ -1,3 +1,5 @@
+import { runAssistantSearchV2Checks } from "./assistant-search-v2.integration";
+import { runAssistantConversationChecks } from "./assistant-conversation.integration";
 import { runAssistantFeedbackChecks } from "./assistant-feedback.integration";
 import { runAssistantE2E } from "./assistant-e2e";
 import "../apps/api/src/config";
@@ -29,6 +31,8 @@ async function main() {
   process.env.ASSISTANT_ENABLED = "true";
   process.env.ASSISTANT_DISPATCH_ENABLED = "false";
   process.env.ASSISTANT_ENGINE = "CATALOG";
+  process.env.ASSISTANT_FAST_PATH = "false";
+  process.env.ASSISTANT_SEMANTIC_SEARCH = "false";
   process.env.ASSISTANT_WORKER_SECRET = randomBytes(32).toString("hex");
   process.env.ASSISTANT_SERVICE_SECRET = randomBytes(32).toString("hex");
   process.env.AUTH_MFA_REQUIRED = "false";
@@ -73,6 +77,7 @@ async function main() {
       "movie-recommendations-v1.sql",
       "movie-assistant-v1.sql",
       "movie-assistant-feedback-v1.sql",
+      "movie-assistant-search-v2.sql",
       "movie-reviews-v1.sql",
       "movie-viewer-reviews-v1.sql",
       "movie-view-stats-v1.sql",
@@ -677,6 +682,34 @@ async function main() {
       document: result.document,
     });
     checks += feedbackChecks;
+    const conversationChecks = await runAssistantConversationChecks({
+      f,
+      fixture,
+      seed,
+      create,
+      claim,
+      tool,
+      expect,
+      api,
+      internal,
+      selection,
+      cancel,
+    });
+    checks += conversationChecks;
+    const searchV2Checks = await runAssistantSearchV2Checks({
+      f,
+      fixture,
+      seed,
+      create,
+      claim,
+      tool,
+      expect,
+      api,
+      internal,
+      selection,
+      cancel,
+    });
+    checks += searchV2Checks;
     const e2e =
       process.env.PJ_FLIM_TEST_ASSISTANT_E2E === "true"
         ? await runAssistantE2E({
@@ -690,6 +723,8 @@ async function main() {
     const report = {
       checks,
       feedbackChecks,
+      conversationChecks,
+      searchV2Checks,
       e2e,
       database: "isolated disposable fixture",
       schemaTables: 59,
