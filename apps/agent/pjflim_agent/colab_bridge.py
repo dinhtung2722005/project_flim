@@ -41,6 +41,40 @@ def _environment():
     return env
 
 
+def _ensure_private_pip(python, env, log):
+    """Repair pip only after proving that the target is this private venv."""
+    python = Path(python)
+    identity = subprocess.run(
+        [str(python), "-I", "-c",
+         "import json,sys; print(json.dumps({'prefix':sys.prefix,'base':sys.base_prefix}))"],
+        env=env, capture_output=True, text=True, timeout=30, check=True)
+    identity = json.loads(identity.stdout)
+    if (Path(identity["prefix"]).resolve() != python.parent.parent.resolve()
+            or Path(identity["prefix"]).resolve() == Path(identity["base"]).resolve()):
+        raise RuntimeError("DEPENDENCY_VENV_INVALID: refusing to change the kernel environment")
+    command = [str(python), "-I", "-m", "pip", "--version"]
+    if subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT,
+                      timeout=30).returncode == 0:
+        return "existing"
+    log.write("\n[pj-flim] pip missing; trying venv ensurepip\n")
+    log.flush()
+    result = subprocess.run([str(python), "-I", "-m", "ensurepip", "--upgrade"],
+                            env=env, stdout=log, stderr=subprocess.STDOUT, timeout=120)
+    bootstrap = "ensurepip"
+    if result.returncode:
+        # Colab may omit ensurepip. Kernel pip can target an interpreter with no pip.
+        # --python chooses the private venv; no kernel packages are installed or upgraded.
+        log.write("\n[pj-flim] ensurepip unavailable; bootstrapping private pip via --python\n")
+        log.flush()
+        subprocess.run([sys.executable, "-I", "-m", "pip", "--python", str(python),
+                        "install", "--disable-pip-version-check", "pip==25.3"],
+                       env=env, stdout=log, stderr=subprocess.STDOUT, timeout=180, check=True)
+        bootstrap = "kernel-pip"
+    subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT,
+                   timeout=30, check=True)
+    return bootstrap
+
+
 def prepare_environment(workspace, source):
     """Never changes packages already loaded by the Colab kernel."""
     if platform.system() != "Linux" or not Path("/content").is_dir():
@@ -48,6 +82,7 @@ def prepare_environment(workspace, source):
     if not (3, 11) <= sys.version_info[:2] <= (3, 13):
         raise RuntimeError("PYTHON_VERSION_UNSUPPORTED: use Python 3.11–3.13")
     workspace, source = Path(workspace).resolve(), Path(source).resolve()
+    workspace.mkdir(parents=True, exist_ok=True)
     venv = workspace / "venv"
     python = venv / "bin/python"
     requirements = b"".join((source / n).read_bytes()
@@ -56,48 +91,68 @@ def prepare_environment(workspace, source):
                                + str(sys.version_info[:2]).encode()).hexdigest()
     stamp = workspace / "dependency-stamp.json"
     env = _environment()
+    phase = "venv"
+    log_path = workspace / "dependency-install.log"
 
     def probe():
         command = "DEPENDENCIES=" + repr(DEPENDENCIES) + "\n" + PROBE
         result = subprocess.run([str(python), "-I", "-c", command], env=env,
                                 capture_output=True, text=True, timeout=120)
         if result.returncode:
-            with (workspace / "dependency-install.log").open("a") as log:
+            with log_path.open("a", encoding="utf-8") as log:
                 log.write(result.stderr[-12000:])
             raise subprocess.CalledProcessError(result.returncode, "dependency-import-probe")
         return json.loads(result.stdout.strip().splitlines()[-1])
 
     try:
-        if python.exists() and stamp.exists() and json.loads(stamp.read_text()).get("signature") == signature:
-            report = probe()
-            return {**report, "reused": True, "python": str(python)}
-    except (OSError, ValueError, subprocess.SubprocessError):
-        pass
-    try:
-        with (workspace / "dependency-install.log").open("w") as log:
-            if not python.exists():
-                subprocess.run([sys.executable, "-m", "venv", str(venv)], env=env,
-                               stdout=log, stderr=subprocess.STDOUT, timeout=120, check=True)
-            for arguments in (
-                ["install", "--disable-pip-version-check", "pip==25.3"],
-                ["install", "--disable-pip-version-check", "--index-url", "https://download.pytorch.org/whl/cpu",
-                 "torch==" + TORCH_VERSION],
-                ["install", "--disable-pip-version-check", "-r", str(source / "requirements-colab.txt")],
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write("\n[pj-flim] preparing private environment\n")
+            log.flush()
+            if not python.exists() or not (venv / "pyvenv.cfg").is_file():
+                # Creating without pip also works where the distro omits ensurepip.
+                subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)],
+                               env=env, stdout=log, stderr=subprocess.STDOUT,
+                               timeout=120, check=True)
+            phase = "pip-bootstrap"
+            bootstrap = _ensure_private_pip(python, env, log)
+        if stamp.exists():
+            try:
+                if json.loads(stamp.read_text()).get("signature") == signature:
+                    phase = "cached-import-probe"
+                    report = probe()
+                    return {**report, "reused": True, "python": str(python),
+                            "pip_bootstrap": bootstrap}
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+        with log_path.open("a", encoding="utf-8") as log:
+            for phase, arguments in (
+                ("pip-install", ["install", "--disable-pip-version-check", "pip==25.3"]),
+                ("torch-install", ["install", "--disable-pip-version-check", "--index-url",
+                                   "https://download.pytorch.org/whl/cpu", "torch==" + TORCH_VERSION]),
+                ("requirements-install", ["install", "--disable-pip-version-check", "-r",
+                                          str(source / "requirements-colab.txt")]),
             ):
+                log.write("\n[pj-flim] stage=" + phase + "\n")
+                log.flush()
                 subprocess.run([str(python), "-I", "-m", "pip", *arguments], env=env,
                                stdout=log, stderr=subprocess.STDOUT, timeout=1200, check=True)
+            phase = "pip-check"
             subprocess.run([str(python), "-I", "-m", "pip", "check"], env=env,
                            stdout=log, stderr=subprocess.STDOUT, timeout=60, check=True)
+        phase = "import-probe"
         report = probe()
+        phase = "pip-freeze"
         frozen = subprocess.run([str(python), "-I", "-m", "pip", "freeze"], env=env,
                                 capture_output=True, text=True, timeout=60, check=True)
         (workspace / "dependency-freeze.txt").write_text(frozen.stdout, encoding="utf-8")
         stamp.write_text(json.dumps({"signature": signature, **report}), encoding="utf-8")
-        return {**report, "reused": False, "python": str(python)}
+        return {**report, "reused": False, "python": str(python), "pip_bootstrap": bootstrap}
     except subprocess.TimeoutExpired:
-        raise RuntimeError("DEPENDENCY_TIMEOUT: retry cell 3; inspect dependency-install.log privately") from None
+        raise RuntimeError("DEPENDENCY_TIMEOUT: stage=" + phase
+                           + "; retry cell 3; inspect dependency-install.log privately") from None
     except (OSError, ValueError, subprocess.SubprocessError):
-        raise RuntimeError("DEPENDENCY_INSTALL_OR_IMPORT_FAILED: inspect dependency-install.log privately") from None
+        raise RuntimeError("DEPENDENCY_INSTALL_OR_IMPORT_FAILED: stage=" + phase
+                           + "; inspect dependency-install.log privately") from None
 
 
 class NotebookSession:

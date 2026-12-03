@@ -64,7 +64,7 @@ const explanations = [
   ],
   [
     "3. Cài dependency",
-    "Cài trong venv riêng, không thay thư viện của kernel Colab. Agent chạy trong subprocess giữ trạng thái qua pipe, không mở cổng. E5 dùng Torch CPU; Qwen dùng GPU qua Ollama. Không cần restart vì NumPy của kernel khác phiên bản. Không có telemetry/tracing ứng dụng chủ động bật; tắt LangSmith tracing.",
+    "Cài trong venv riêng, không thay thư viện của kernel Colab. Tự kiểm tra và khôi phục pip nếu lần tạo venv trước chưa hoàn tất; khi thiếu ensurepip, dùng pip --python nhắm đúng venv. Lỗi dependency có stage và log riêng. Agent chạy trong subprocess giữ trạng thái qua pipe, không mở cổng. E5 dùng Torch CPU; Qwen dùng GPU qua Ollama. Không cần restart vì NumPy của kernel khác phiên bản. Không có telemetry/tracing ứng dụng chủ động bật; tắt LangSmith tracing.",
   ],
   [
     "4. Ollama + Qwen",

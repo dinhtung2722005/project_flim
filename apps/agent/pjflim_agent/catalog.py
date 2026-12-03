@@ -70,7 +70,7 @@ class Rights(StrictModel):
 
 class Snapshot(StrictModel):
     schema_version: Literal[1]
-    source: Literal["pj-flim-public-catalog", "pj-flim-synthetic-demo"]
+    source: Literal["pj-flim-public-catalog", "pj-flim-synthetic-demo", "pj-flim-test-catalog"]
     generated_at: str
     expires_at: str
     demo: bool
