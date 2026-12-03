@@ -1,3 +1,4 @@
+import { cloudinaryImageUrl } from "./cloudinary-image";
 export type Row = Record<string, any>;
 export type Page = {
   summary?:Row;
@@ -210,17 +211,9 @@ export const query = (values: Record<string, unknown>) => {
   return p.toString();
 };
 export function poster(ref?: string, width = 480) {
-  const cloud = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
-  if (!ref || !cloud || !/^[a-zA-Z0-9_./-]+$/.test(ref)) return undefined;
-  return (
-    "https://res.cloudinary.com/" +
-    encodeURIComponent(cloud) +
-    "/image/upload/f_auto,q_auto,w_" +
-    width +
-    "/" +
-    ref.split("/").map(encodeURIComponent).join("/")
-  );
+  return cloudinaryImageUrl(ref, import.meta.env.VITE_CLOUDINARY_CLOUD_NAME, width);
 }
+
 export const slugify = (s: string) =>
   s
     .toLowerCase()
