@@ -393,3 +393,21 @@ Người dùng yêu cầu push project và viết lại README. README gốc đ�
 Phạm vi publish chỉ source/configexample/tests/notebook/docs của dự án phim; không git add toàn bộ root vì có tài liệu Bloom/IoT cá nhân. Đã fetch remote thấy9019b68 Created using Colab chỉ đổi metadata notebook, không đổi source cell hoặc thêm output; tích hợp metadata đó với bundle local mới và kiểm lại AST/source/hash/cleanoutputs. Không rollback source notebook mới hoặc đẩy force để bỏ commit remote.
 
 Kiểm trước publish:177logic/34Node và199Python(197pass/2skip), notebook10codecells44files41Python sourcehash b4eea11eca61aca50b1067394ca34bba2be117e64108c8a57a5aaf16d35384ef; README22npmcommands/11PowerShellblocks/local links đạt. Scan candidate với secret từ cấu hình local và token/private-key patterns không có finding; không coi đó là audit toàn bộ history. Trạng thái push/SHA thực tế được ghi tiếp sau khi đối chiếu remote.
+
+## Chatbot web fallback — 04/12/2026
+
+AssistantWebService/WikipediaSearchClient, allowExternalSearch mặc định false/không thừa kế, kill switch ASSISTANT_WEB_SEARCH. Chỉ Wikipedia vi/en API cố định, không generic browsing hoặc text web tới Qwen/Colab, không nhập catalog/thay OMDb/TMDB. Snapshot trong run.options có expiry/policy/revision/attribution; external availability và localTitleId=null. Tôn trọng local-only/hard filters/spoiler; fetch ngoài transaction rồi kiểm lại lease/session/evidence trước lưu. GET không refetch. 59 bảng/126ops giữ, service22; generic WEB/HYBRID/AUTO, quality/load/production chưa hoàn tất. Source Python/notebook không đổi. Xem docs/api/assistant-web-search.md.
+
+Tên phim đặt trong ngoặc kép có thể fallback khi gateway search evidence cùng query chuẩn hóa ghi hasTitleMatch=false; không xem ứng viên semantic là đúng tên. UI ghi rõ kết quả nội bộ chưa khớp, snapshot web reasonNO_TITLE_MATCH. Tín hiệu chỉ do backend dựng, không nhận từ client/model. Provider loại cả film score và bài phụ; smoke cuối website thật đã xác nhận nguồn đúng phim.
+
+## Mặc định tự tìm web — yêu cầu mới 04/12/2026
+
+Người dùng yêu cầu nếu chưa có thông tin thì tự search để trả lời, thay quyết định opt-in mặc định tắt trước đó. DTO/UI allowExternalSearch defaulttrue; false vẫn tắt và không thừa kế parent. Tìm tên rõ không cần ngoặc kép. Một nguồn hợp lệ dùng description/intro theo spoiler trong answer kèm [1], không dùng snapshot hết hạn hoặc ghép nhiều mục trùng tên. Không gửi bài web vào Qwen/Colab; giữ fixed Wikipedia và các guard/quota/filter/lease.
+
+## Gemini sinh câu trả lời — 04/12/2026
+
+Yêu cầu mới cho phép nối Gemini để diễn đạt sau retrieval/catalog/Wikipedia. AssistantGenerationService/GeminiClient chạy ở Node; .env.assistant.local giữ GEMINI_API_KEY, ASSISTANT_GENERATOR=TEMPLATE tắt. Engine CATALOG/OLLAMA vẫn là retrieval, result.generation ghi bộ sinh thực tế. Chỉ task cố định và metadata phim công khai/điểm/số review/synopsis theo spoiler được gửi; không raw chat/history/account IDs/media URLs/review bodies, không tool/URL tự chọn. Mạng ngoài transaction; revalidate lease/session/facts, snapshot15phút theo fingerprint/nguồn web và GET không inference. Kiểm schema/ID/số liệu không phải bảo đảm đúng ngữ nghĩa; lỗi luôn về câu trả lời tra cứu. Source web không gửi Qwen/Colab nhưng có thể gửi context giới hạn sang Gemini khi bật. Service23, không đổi59bảng/126ops/98paths. Xem docs/api/assistant-gemini.md.
+
+## Phân vai hai model — yêu cầu 04/12/2026
+
+Người dùng yêu cầu Qwen/Ollama chịu pha RAG, Gemini sinh câu trả lời. Profile npm assistant:rag:configure (--ollama-rag của configure-assistant.ts) đặt ENGINE=OLLAMA/FAST_PATH=false/GENERATOR=GEMINI, giữ secrets/model và chỉ xuất allowlist cấu hình Python. Node/E5 thực thi retrieval, Qwen điều phối/chọn evidence; backend kiểm nguồn rồi chuyển context cho Gemini. Lời chào tĩnh giữ ngoại lệ, Qwen lỗi không gọi Gemini đoán. Chế độ thật phải engineOLLAMA + generationGEMINI; không coi CATALOG+Gemini là đã nghiệm thu profile này.

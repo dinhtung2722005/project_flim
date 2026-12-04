@@ -1306,3 +1306,57 @@ Theo yêu cầu người dùng, thêm mục kiến trúc RAG trong README gốc:
 ## 04/12/2026 — Kiến trúc chatbot và công bố tài liệu
 
 Người dùng yêu cầu bổ sung kiến trúc chatbot vào README và push project pj-Flim lên GitHub. Đã đối chiếu source controller/service/worker/Python/UI; thêm mục kiến trúc tổng thể, bảng thành phần/source, Mermaid sequence cho CATALOG và OLLAMA, ngữ cảnh hữu hạn, 6 endpoint REST, trạng thái/quota/lease và ranh giới private local. Giữ mục RAG đã viết ở lượt trước và bổ sung mục lục. Chỉ công bố README.md và memory.md trong commit tài liệu riêng; không đưa tài liệu cá nhân hoặc runtime vào Git, không thay source/database/cấu hình và không nghiệm thu inference mới. Fetch đầu lượt xác nhận main và origin/main cùng 9bd05c8. Kiểm tài liệu đạt: 64 liên kết file/thư mục, 13 anchor mục lục, 6 operation đối chiếu OpenAPI; UTF-8/code fences và git diff --check hợp lệ, không phát hiện mẫu token/private key trong phần thêm. Không chạy lại test runtime vì chỉ sửa Markdown. Push dùng nhánh main thông thường và đối chiếu SHA remote trước khi báo hoàn tất.
+
+## 04/12/2026 — Triển khai tìm web khi chatbot thiếu dữ liệu
+
+Đã nối fallback Wikipedia vi/en, opt-in từng run/không thừa kế, fixed HTTPS/no redirect/body bound, query minimization, cache/quota và nguồn/revision/attribution. UI nguồn ngoài riêng, không auto-import/nút xem giả. Snapshot trong options JSON; GET không refetch và ẩn khi hết hạn/disable/policy mismatch. Fetch ngoài transaction, validateCompletion trước/sau giữ session/lease/generation/current evidence; EMPTY giả sau TITLE không ép fallback. DTO/Swagger/README/plan/runbook đồng bộ; không thay Python/notebook/schema/quyền/tool/queue hoặc credential.
+
+Đã chạy 87 unit fixture và build backend/frontend; smoke Wikipedia thật Interstellar FOUND ở hai chế độ spoiler (0/700 ký tự intro). Lần API/DB/Chrome hoàn tất gần nhất:859checks,101web và6browserassertions; database dùng một lần, model/provider ở test là fixture. Lần queue E2E sau đó bị ngắt khi Docker/tiến trình dừng, log không có kết quả cuối nên không tính đạt. Đang tiếp tục kiểm tra và khởi động runtime. Chưa commit/push trong lượt này.
+
+### Hoàn tất kiểm tra và tiếp tục runtime — 04/12/2026
+
+927 API/DB/Chrome/RabbitMQ/worker checks đạt (107web/6mobile,56E2E), provider và model trong suite là fixture/CATALOG, không inference Qwen. Unit provider hiện88checks, thêm loại film score từ smoke thật. Website local đã chạy API/assistant worker với health API/Python/E5=200; Chrome+Wikipedia thật Moonrise Kingdom có nguồn FOUND, engineCATALOG, không pageerror. Lượt thử phát hiện ứng viên semantic ngăn fallback: đã thêm hasTitleMatch trong tool evidence, tên trích dẫn được chuẩn hóa và cho tìm ngoài khi không có title match, có thông báo riêng; không cho model tự tạo tín hiệu. Film score được loại, đang đối chiếu lại smoke bản cuối. README/runbook/plan2.49/agent1.16/website1.5 và báo cáo kiểm thử đã đồng bộ. Chưa commit/push, không đổi credential hoặc dữ liệu catalog/media.
+
+### Bản cuối đã chạy và xác minh — 04/12/2026
+
+Sau lọc score, đã restart API bản build cuối và thử lại Chrome trên website local với Wikipedia thật: Moonrise Kingdom trong ngoặc kép SUCCEEDED/CATALOG, webFOUND/NO_TITLE_MATCH,1nguồn đúng bài phim, intro700ký tự,0pageerror; các ứng viên nội bộ không khớp được ghi chú riêng. Phiên test đã đóng, không lưu token/password trong report. 88unit/927integration-E2E là bằng chứng riêng theo phạm vi; build API/web đạt. Kiểm32file/293local links/UTF-8/codefences/gitdiffcheck đạt, Swagger126operations98paths/consentdefaultfalse; không phát hiện mẫu token/privatekey trong source production mới. File cấu hình/artifact vẫn ignored. API/assistant worker đang chạy, API/Python/E5 health200. Hoàn tất tính năng trong phạm vi fallback Wikipedia, không generic web/LLM summary và không commit/push.
+
+## 04/12/2026 — Tự tìm web khi thiếu dữ liệu và trả lời bằng nguồn
+
+Theo yêu cầu mới, đổi DTO/UI defaultallowExternalSearch=true, giữ false opt-out độc lập từng lượt và kill switch. Yêu cầu tìm tên rõ không bắt buộc ngoặc kép; một nguồn Wikipedia phù hợp được dùng trực tiếp trong answer có [1], intro chỉ khi không tránh spoiler, nhiều mục cần hỏi rõ. UI không lặp excerpt đã có trong answer. Test baseline chủ động dùng false để không phát sinh network ngoài fixture; có case API bỏ field mặc định tự tìm, câu trả lời chứa fact/citation và nguồn hết hạn không được dùng. 95unitchecks đạt, API/webbuild đạt; đang chạy hồi quy và smoke website. Không đổi schema/Python/notebook hoặc push.
+
+### Đã xác minh tự tìm và trả lời bằng nguồn — 04/12/2026
+
+95unit/947API-DB-Chrome-queuechecks đạt (117web/6mobile,56E2E), build API/web/Swagger đạt. API đã restart bản cuối. Chrome website thật: không bật checkbox thủ công, nhập Tìm phim Moonrise Kingdom không ngoặc kép, SUCCEEDED/CATALOG/webFOUND,1nguồn đúng phim,answerUsed/citation/sourcecontent đều true,0pageerror. Phiên test riêng được đóng; không in/lưu credential/token vào report. Source ngoài hiện Wikipedia, không generic search engine hoặc LLM summary. Giữ opt-out false, spoiler/filters/source expiry/lease. Chưa commit/push.
+
+## 04/12/2026 — Nối Gemini sinh câu trả lời
+
+Đã thêm GeminiClient/AssistantGenerationService sau retrieval/Wikipedia, không đổi Python/Colab. Key chỉ ở server; task cố định và public facts, không raw chat/history/review body/private IDs. Có JSON/ID/số liệu guards, snapshot/fingerprint/expiry và fallback có nguồn; network ngoài transaction, lease/session/evidence kiểm lại. UI tách nhãn bộ sinh khỏi CATALOG/OLLAMA; Swagger thêm generation/capability, không thêm endpoint/bảng. 81unitGemini/95unitWiki và build API/web/Swagger đã đạt; suite DB/Chrome/queue đang chạy. Chưa có key local nên chưa inference Gemini thật. Docs/plan main2.51, agent1.18, website1.7; không commit/push.
+
+### Gemini provider thật — 04/12/2026
+
+Người dùng đã cấp key, lưu chỉ trong .env.assistant.local bị ignored, không ghi giá trị vào memory/Git. modelsGET200, gemini3.8 timeout12/25giây,2.5flashlite404; đã chọn gemini-3.1-flash-lite theo danh mục và probe inference thật thành công. Adapter smoke JSON/schema/source IDs trả GENERATED; test fixture81Gemini/95Wiki/1039API-DB-Chrome-queue đạt, có46Gemini/56E2E. Đang build/restart runtime và smoke website thật, chưa production/qualitybenchmark hoặc push.
+
+### Hoàn tất kết nối và smoke website — 04/12/2026
+
+Build API/web/Swagger cuối đạt;81Gemini/95Wikiunit và1039API-DB-Chrome-queuechecks (46Gemini/56E2E) đạt. Đã restart API/assistant worker đúng entrypoint, health200. Chrome website thật đi catalog→Wikipedia→Gemini3.1flashlite: SUCCEEDED, generationGENERATED, đúng nguồnMoonriseKingdom/[1]/ghi chúavailability, nhãnGemini,0pageerror, tổng lượt11,3giây. Đây là một smoke thật, chưa quality/loadbenchmark. Report/screenshot/key private đềuignored; phiên test riêng đãrevoke. Kiểm key không nằm trong source sửa/assetclient,145doclinks/gitdiffcheck đạt. README/runbook/plan/memory cập nhật; giữmodelconfigserver, không đổiPython/Colab/schema hoặc commit/push.
+
+## 04/12/2026 — Qwen/Ollama làm RAG, Gemini sinh câu trả lời
+
+Đã phát hiện local ENGINE=OLLAMA nhưng FAST_PATH=true nên lượt trước đi CATALOG→Gemini. Theo yêu cầu mới, thêm npm assistant:rag:configure đặt ENGINEOLLAMA/FASTfalse/GENERATORGemini, đồng bộ agent.env theo allowlist giữ key ở Node. Đã áp dụng local; Python/Ollama và E5 health200. Thêm contract tests engineOLLAMA/evidence trước Gemini, chặn fast-results/engine giả và không gọi Gemini sau Qwenfailure. Đang build/restart, chạy suite fixture và smoke hai model thật cho catalog/web. Chưa báo đạt live hoặc push.
+
+### Hoàn tất phân vai hai model — 04/12/2026
+
+Đã build/restart API+assistant worker, cấu hình hiện ENGINEOLLAMA/FASTfalse/GENERATORGEMINI/E5true; agent/E5health200.1065fixturechecks đạt (58Gemini/56E2E), thêm chặn fast-results/enginegiả và không gọi Gemini sau Qwenfailure. Chrome thật2lượt: Hitpig! kho20.641ms và MoonriseKingdom→Wiki9.269ms đềuSUCCEEDED/OLLAMA/GEMINI/GENERATED, đúngcitation,0pageerror/trànmobile; logsOllama2POSTapi/chat200 xác nhận inference thực. Phiên testrevoke, artifactsprivateignored. README/runbook/plan2.52/agent1.19/website1.8 cập nhật; không đổiPython/notebook/schema hoặc commit/push. Không dùng hai smoke làm benchmarkquality/production.
+
+## 04/12/2026 — Đồng bộ cấu trúc chatbot trong README
+
+Theo yêu cầu người dùng, cập nhật các mục kiến trúc tổng thể/RAG để thống nhất profile Qwen/Ollama truy xuất→Node/E5 kiểm nguồn→Gemini sinh câu trả lời, thay các sơ đồ cũ dừng ở Node. Thêm bảng vai trò, cây thư mục source, sequence và flowchart hai model, nguồn OMDb/TMDB/Wikipedia, cấu hình riêng tư và ngoại lệ/fallback. Cập nhật hướng dẫn chạy profile sau semantic setup, plan tham chiếu2.52 và dẫn bằng chứng1065fixture/2smokethật đã có. Chỉ README/memory; không đổi kiến trúc/runtime/source ứng dụng, không chạy lại inference hoặc push. Kiểm link/anchor/source/command và git diff trong lượt này.
+
+Kiểm README đạt:81liên kết local,13anchor mục lục,24lệnh npm có trong package.json, các file source tham chiếu tồn tại, codefences/UTF-8/gitdiffcheck hợp lệ. Không chạy lại test ứng dụng hoặc inference vì lượt này chỉ sửa tài liệu.
+
+## 04/12/2026 — Công bố cập nhật chatbot lên GitHub
+
+Theo yêu cầu up project E:\pj-Flim, đã tách hai commit code và push origin/main thông thường, không force: ccfda55 Wikipedia fallback tự động;11a6939 Gemini generation và profile Ollama RAG. Đã đối chiếu refs/heads/main trên GitHub khớp11a6939eac8d740294014310263a18ed7e42a2ec. README/agent/plans và tiến trình được đưa vào commit tài liệu riêng của cùng lượt công bố.
+
+Đã kiểm riêng nội dung commitWikipedia bằng snapshot index: backend/frontendtypecheck và95unit đạt;81unitGemini đạt. Bằng chứng1065API/DB/Chrome/queue và2smokehai model thật đã có từ lượt triển khai, không báo là chạy lại mới. Audit nội dung sẽ công bố bằng exact local secrets và credential patterns không có finding; không stageenvlocal/.local/trọng số/video hoặc tài liệu Bloom/IoT cá nhân. GốcserviceREADME sửa đúng23services, assistant runbook phân biệt text không gửiQwen nhưng có context giới hạn gửiGemini. Không đổi runtime/database hoặc lịch sử đã công bố.

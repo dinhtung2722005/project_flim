@@ -1,6 +1,6 @@
 # Các bước xây chatbot đọc dữ liệu pj-Flim
 
-Ngày lập: 14/11/2026. Cập nhật: 03/12/2026 — Asia/Saigon. Phiên bản: 1.4. Trạng thái: **WEBSITE_OLLAMA_LOCAL_VERIFIED — semantic index/nguồn/production còn gate riêng**.
+Ngày lập: 14/11/2026. Cập nhật: 04/12/2026 — Asia/Saigon. Phiên bản: 1.8. Trạng thái: **WEBSITE_OLLAMA_LOCAL_VERIFIED — semantic index/nguồn/production còn gate riêng**.
 
 Liên quan: [plan agent](movie-ai-agent-plan.md), [plan chính](movie-streaming-platform-plan.md), [PoC Colab/OMDb](../../apps/agent/README.md). Các bước dưới vẫn là lộ trình đầy đủ; phần CATALOG baseline đã triển khai và chạy local, theo cập nhật hiện hành bên dưới.
 
@@ -236,3 +236,19 @@ Bước1/7/9/10: khoảng năm/điều kiện loại trừ, searchState owner-bo
 
 ## Nhận diện hội thoại thông thường — 03/12/2026
 Đã sửa lỗi “hi” trả “chưa tìm thấy phim”: chào/cảm ơn/tạm biệt/hỏi trợ lý làm gì được phân loại trước tìm kiếm và trước bộ lọc kế thừa. Mỗi câu xã giao chỉ lấy một HELP article tương ứng; không lẫn hướng dẫn đổi chất lượng vì token “chat”. Giữ bộ lọc/query/thứ tự ứng viên qua lượt chào, nhưng không hiện chip bộ lọc hoặc đánh giá độ phù hợp trên câu chào. Nhãn Phản hồi nhanh, engine CATALOG; nhánh model thông thường vẫn OLLAMA. Bộ nhận diện có giới hạn, chưa phải khả năng đối thoại tự do. 177 logic,733 backend-E2E,7 lượt Chrome (desktop/390px) đạt; không đổi schema/quyền/API. Xem [runbook](../api/assistant-search-v2.md).
+
+## 04/12/2026 — Nguồn bổ sung khi nội bộ thiếu
+
+Đã có fallback metadata Wikipedia vi/en, opt-in từng run, nguồn/revision/attribution và kết quả ngoài riêng. Đi cùng run/outbox/worker; fetch ngoài transaction và kiểm lại lease/session/evidence trước lưu. Chưa LLM tổng hợp nguồn web, generic browsing, auto-import hoặc cá nhân hóa riêng tư. 59 bảng/126 operation/98 path giữ nguyên. [Hợp đồng](../api/assistant-web-search.md), [kiểm thử](../testing/assistant-web-search-2026-12-04.md).
+
+## Tự động fallback và trả lời theo nguồn — 04/12/2026
+
+Yêu cầu mới thay opt-in mặc định tắt bằng tự tìm khi thiếu: DTO/UI defaulttrue, false opt-out; một nguồn Wikipedia phù hợp được dùng trong answer với [1], nhiều mục yêu cầu làm rõ. Không thay session/quota/filter/lease hoặc nguồn điểm/review.
+
+## Gemini diễn đạt sau truy xuất — 04/12/2026
+
+Đã thêm adapter REST Gemini trong Node, context phim công khai/nguồn Wiki giới hạn, JSON + ID nguồn, fallback xác định và kiểm snapshot/current facts. Engine tìm kiếm vẫn CATALOG/OLLAMA, không chuyển Colab thành API. Không gửi raw chat/review body hoặc cho model tự mở URL. [Runbook](../api/assistant-gemini.md); kiểm mock và nghiệm thu live được tách rõ trong [báo cáo](../testing/assistant-gemini-2026-12-04.md). Còn key/model thật, benchmark chất lượng/hallucination và quota/chi phí đa replica trước production; không coi AG12–14 hoặc production đã hoàn tất.
+
+## Phân vai Ollama RAG và Gemini — 04/12/2026
+
+Theo yêu cầu mới, profile assistant:rag:configure đặt ENGINE=OLLAMA/FAST_PATH=false/GENERATOR=GEMINI. Câu hỏi phim qua Qwen/LangChain đọc tools chọn evidence, Node/E5 thực thi truy xuất và kiểm nguồn, Gemini nhận context công khai để sinh câu trả lời. Key Gemini chỉ ở Node. Xã giao tĩnh giữ ngoại lệ; Qwen thất bại không gọi Gemini để đoán. [Hướng dẫn phân vai](../api/assistant-gemini.md); local profile đã áp dụng, nghiệm thu fixture/live theo [báo cáo](../testing/assistant-gemini-2026-12-04.md). Không thêm schema/endpoint hoặc đổi gate production/Colab.

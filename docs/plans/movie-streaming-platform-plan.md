@@ -1,6 +1,10 @@
 # Kế hoạch hoàn chỉnh: Web xem phim với Node.js và Cloudinary
 
-Ngày lập: 08/11/2026. Cập nhật: 03/12/2026, múi giờ Asia/Saigon. Phiên bản: 2.48.
+Ngày lập: 08/11/2026. Cập nhật: 04/12/2026, múi giờ Asia/Saigon. Phiên bản: 2.52.
+
+Phiên bản 2.50 (04/12/2026): theo yêu cầu mới, tự tìm web khi nội bộ thiếu thông tin, default allowExternalSearch=true ở DTO/UI, có opt-out false; không cần ngoặc kép với yêu cầu tìm tên rõ. Một nguồn Wikipedia phù hợp được dùng trong answer kèm [1], spoiler policy/expiry/source attribution giữ; nhiều mục cùng tên yêu cầu làm rõ. Không phải generic Internet search hoặc LLM tổng hợp nhiều nguồn. Xem runbook web fallback và báo cáo kiểm thử hiện hành.
+
+Phiên bản 2.49 (04/12/2026): thêm fallback Wikipedia vi/en khi catalog thật sự thiếu metadata, consent allowExternalSearch từng lượt, nguồn/revision/attribution và kết quả ngoài kho riêng. Fixed HTTPS API, query tối thiểu, cache/quota/timeout; fetch ngoài transaction rồi kiểm lại lease/session/evidence. Không đưa text web vào model, không thay OMDb/TMDB hoặc tự nhập phim. DTO/Swagger/UI mở rộng, không thêm bảng/endpoint/queue/tool. [Runbook](../api/assistant-web-search.md), [kiểm thử](../testing/assistant-web-search-2026-12-04.md). AG12–AG14 mới hoàn thành một phần, chưa generic WEB/HYBRID/AUTO hoặc production.
 
 Phiên bản 2.48 (03/12/2026): sửa lời chào bị đưa vào tìm phim. Router nhận diện lời chào/cảm ơn/tạm biệt/hỏi khả năng trước bộ lọc, chạy CATALOG có bằng chứng HELP kể cả khi tắt fast path; giữ searchState và thứ tự phim qua lượt xã giao. UI dùng Phản hồi nhanh và ẩn đánh giá/bộ lọc trên lời chào. 177 logic/733 API-E2E (240 search-v2,50 E2E) và 7 lượt Chrome local đạt; không thay schema/API/quyền, không nghiệm thu Qwen/Colab mới. Xem [bổ sung kiểm thử](../testing/assistant-search-v2-2026-12-03.md).
 
@@ -2035,3 +2039,11 @@ Backlog tiếp: report/kháng nghị review, kiểm duyệt AI, lịch xuất b�
 /admin/titles cho chọn tối đa20phim, gắn/thay thể loại hoặc xuất bản/ẩn theo quyền. Preview5phút giữ nguyên expectedVersion và trước/sau; xác nhận cùng tài khoản/auth session, execution15phút. Mỗi phim commit thay đổi/audit/outbox/receipt cùng transaction; lỗi412 hoặc mất readiness chỉ thất bại phim đó, lỗi audit/hạ tầng giữ phần chưa commit để tiếp tục. /admin/catalog-batches có cursor/filter/lịch sử riêng; gửi lại không áp dụng trùng. Không tự xuất bản tập hoặc ghi đè phiên bản mới.
 
 Thêm1bảng private catalog_batches, Prisma59models, API125operations/97paths/66admin; không thêm permission/errorcode. [Hợp đồng và giới hạn](../api/catalog-batches.md). Scheduling, retention lịch sử, hủy server-side, worker bulk lớn và review bulk vẫn là backlog. ST/AG/EXT/REC/ENC không chuyển DONE bởi thay đổi admin này.
+
+## Gemini diễn đạt sau truy xuất — 04/12/2026
+
+Đã thêm adapter REST Gemini trong Node, context phim công khai/nguồn Wiki giới hạn, JSON + ID nguồn, fallback xác định và kiểm snapshot/current facts. Engine tìm kiếm vẫn CATALOG/OLLAMA, không chuyển Colab thành API. Không gửi raw chat/review body hoặc cho model tự mở URL. [Runbook](../api/assistant-gemini.md); kiểm mock và nghiệm thu live được tách rõ trong [báo cáo](../testing/assistant-gemini-2026-12-04.md). Còn key/model thật, benchmark chất lượng/hallucination và quota/chi phí đa replica trước production; không coi AG12–14 hoặc production đã hoàn tất.
+
+## Phân vai Ollama RAG và Gemini — 04/12/2026
+
+Theo yêu cầu mới, profile assistant:rag:configure đặt ENGINE=OLLAMA/FAST_PATH=false/GENERATOR=GEMINI. Câu hỏi phim qua Qwen/LangChain đọc tools chọn evidence, Node/E5 thực thi truy xuất và kiểm nguồn, Gemini nhận context công khai để sinh câu trả lời. Key Gemini chỉ ở Node. Xã giao tĩnh giữ ngoại lệ; Qwen thất bại không gọi Gemini để đoán. [Hướng dẫn phân vai](../api/assistant-gemini.md); local profile đã áp dụng, nghiệm thu fixture/live theo [báo cáo](../testing/assistant-gemini-2026-12-04.md). Không thêm schema/endpoint hoặc đổi gate production/Colab.

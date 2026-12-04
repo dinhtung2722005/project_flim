@@ -9,7 +9,7 @@ Nền tảng web xem phim theo yêu cầu, gồm giao diện người xem, trang
 - Admin: http://localhost:3000/admin
 - Chatbot: http://localhost:3000/assistant
 - Swagger local: http://localhost:3000/api/docs
-- Kế hoạch hiện hành: [movie-streaming-platform-plan.md](docs/plans/movie-streaming-platform-plan.md), phiên bản 2.48.
+- Kế hoạch hiện hành: [movie-streaming-platform-plan.md](docs/plans/movie-streaming-platform-plan.md), phiên bản 2.52.
 
 ## Mục lục
 
@@ -56,7 +56,7 @@ Nền tảng web xem phim theo yêu cầu, gồm giao diện người xem, trang
 - Hiểu một số câu hỏi tiếp: **phim thứ hai**, **phim này**, **chỉ lấy phim đang xem được**, **đổi năm**.
 - Tra metadata, số tập, điểm IMDb/Metacritic và review đã lưu; gợi ý phim tương tự theo metadata.
 - Xử lý lời chào, cảm ơn, tạm biệt và câu hỏi về khả năng của trợ lý trước khi tìm phim.
-- Câu rõ dùng nhánh tra cứu nhanh; câu cần model dùng Qwen. Giao diện ghi đúng chế độ, nguồn và thời gian; có phản hồi câu trả lời.
+- Chế độ hiện hành dùng Qwen/Ollama xử lý RAG, Node/E5 truy xuất và kiểm nguồn, Gemini diễn đạt câu trả lời. Fast path cho câu hỏi phim được tắt; lời chào vẫn dùng mẫu tĩnh. Giao diện ghi riêng engine truy xuất và bộ sinh, có nguồn/thời gian/phản hồi.
 - Dữ liệu và quyền được backend kiểm lại. Chatbot không đọc mật khẩu, lịch sử riêng tư của người khác hoặc tự xuất bản phim.
 
 ## Công nghệ và kiến trúc
@@ -70,7 +70,7 @@ Nền tảng web xem phim theo yêu cầu, gồm giao diện người xem, trang
 | Xử lý nền | RabbitMQ, durable/quorum queues, outbox/inbox, retry/backoff, DLQ |
 | Xác thực | JWT, Argon2id, refresh rotation, phiên server, TOTP/recovery codes |
 | Validation/API docs | class-validator, class-transformer, Swagger/OpenAPI, global exception filter |
-| Chatbot website | Node planner, Python/LangChain, Ollama/Qwen2.5:7b; E5 CPU riêng |
+| Chatbot website | Qwen2.5:7b qua Ollama cho pha RAG; Node gateway/E5 CPU truy xuất; Gemini3.1FlashLite sinh câu trả lời |
 | Notebook | Google Colab, môi trường Python riêng, Qwen, multilingual E5 và FAISS |
 | Backup | Filesystem cho local; adapter S3 có trong source |
 | Kiểm thử | Supertest, PostgreSQL tạm, RabbitMQ và Chrome/Playwright |
@@ -94,11 +94,13 @@ flowchart LR
   Chat --> Python[Python / Qwen qua Ollama]
   Python -->|Tools có capability| API
   API --> E5[E5 CPU private]
+  API --> Wiki[Wikipedia: bổ sung metadata khi thiếu]
+  API --> Gemini[Gemini API: sinh câu trả lời từ context]
 ```
 
 **Luồng media:** tạo intent → upload trực tiếp → xác minh file → ghi outbox → HLS/backup bất đồng bộ → kiểm playlist/segment và checksum → READY → admin kích hoạt/xuất bản. Node cấp thông tin phiên; video truyền trực tiếp từ CDN đến trình duyệt.
 
-**Luồng chatbot:** tạo run có owner/idempotency → outbox/RabbitMQ → worker claim/lease → nhánh nhanh hoặc Qwen → tools đọc dữ liệu → kiểm evidence/phiên bản/quyền → dựng câu trả lời. Browser không gọi trực tiếp Ollama hoặc tự cấp ID nguồn tin cậy.
+**Luồng chatbot hiện hành:** tạo run có owner/idempotency → outbox/RabbitMQ → worker claim/lease → Qwen/Ollama chọn bằng chứng qua tools → Node/E5 truy xuất và kiểm nguồn → bổ sung Wikipedia nếu thiếu → Gemini sinh câu trả lời → kiểm lại dữ liệu/lease và hiển thị. Browser chỉ gọi Node API.
 
 ## Cấu trúc dự án
 
@@ -259,22 +261,24 @@ Lượt xem được tính từ sự kiện phát đủ điều kiện, khử tr
 npm.cmd run assistant:configure
 npm.cmd run assistant:model:setup
 npm.cmd run assistant:semantic:setup
+# Sau khi đã đặt GEMINI_API_KEY trong .env.assistant.local:
+npm.cmd run assistant:rag:configure
 npm.cmd run assistant:start:local
 ```
 
 - Setup model tải Ollama và Qwen2.5:7b Q4_K_M khoảng 4,7 GB, kiểm tiếng Việt/tool/JSON trước khi bật OLLAMA.
-- Semantic setup cài dependency CPU và multilingual E5, bật nhánh tìm kiếm nhanh/ngữ nghĩa. E5 website dùng exact scoring/cache, chưa có ANN index bền.
+- Semantic setup cài dependency CPU và multilingual E5, có thể bật fast path. Chạy `assistant:rag:configure` sau setup để đặt ENGINE=OLLAMA, FAST_PATH=false và GENERATOR=GEMINI theo phân vai hiện hành. E5 website dùng exact scoring/cache, chưa có ANN index bền.
 - Khởi động lần sau chỉ cần `assistant:start:local`; trọng số đã có được dùng lại.
 - Python gateway chỉ bind loopback 8010, E5 8011; Ollama nằm trong Docker network riêng, không publish 11434.
-- Nhánh nhanh có engine CATALOG. Nhánh Qwen giữ engine OLLAMA, không âm thầm đổi chế độ để che lỗi.
+- Trong profile hai model, câu hỏi phim có engine OLLAMA; lượt được Gemini diễn đạt có generation.provider=GEMINI. CATALOG vẫn là chế độ tùy chọn và dùng cho lời chào; không đổi nhãn để che lỗi model.
 - Lời chào như **hi** trả chào đúng và giữ ngữ cảnh tìm phim; tên phim **Hello** hoặc **"Hi"** trong yêu cầu tìm rõ vẫn được tìm.
-- Giới hạn local: 4 model calls, 6 tools, 120 giây/run, tối đa 5 lượt ngữ cảnh; có rate limit và ownership. Không phải dịch vụ AI production nhiều người dùng.
+- Giới hạn local: tối đa 4 lượt Qwen, 6 tool calls và 120 giây/run, tối đa 5 lượt ngữ cảnh. Pha Gemini có tối đa một lần gọi/hoàn tất lượt, timeout12giây, không retry tự động; vẫn chịu deadline run. Có rate limit và ownership; chưa nghiệm thu AI production nhiều người dùng.
 
 Nếu chỉ cần catalog/FAQ, chạy cấu hình CATALOG theo [runbook](docs/api/assistant-local-model.md); không bắt buộc tải Qwen/E5. Các lựa chọn fast/semantic đặt trong `.env.assistant.local`, cần restart sau khi thay đổi.
 
 ### Kiến trúc tổng thể chatbot
 
-Chatbot website là một hệ thống xử lý bất đồng bộ: **React → Node.js/NestJS → PostgreSQL/outbox → RabbitMQ → assistant worker → CATALOG hoặc Python/Qwen → kiểm chứng → React**. Phần RAG bên dưới đảm nhiệm truy xuất kiến thức trong hệ thống này.
+Chatbot website là hệ thống bất đồng bộ với hai vai trò model: **Qwen2.5:7b chạy qua Ollama xử lý pha RAG; Gemini3.1FlashLite sinh câu trả lời từ ngữ cảnh đã kiểm**. Node.js/NestJS điều phối, thực thi truy vấn qua gateway và giữ quyền quyết định dữ liệu được hiển thị. E5 tạo embedding/xếp hạng ngữ nghĩa; Ollama không phải vector database.
 
 #### Thành phần và trách nhiệm
 
@@ -287,6 +291,49 @@ Chatbot website là một hệ thống xử lý bất đồng bộ: **React → 
 | RabbitMQ và worker | Chuyển tác vụ, claim, heartbeat, chọn nhánh và ghi nhận kết quả qua API nội bộ | [broker.ts](packages/assistant/src/broker.ts), [main.ts](apps/assistant-worker/src/main.ts) |
 | Python/LangChain và Ollama | Chạy agent gọi tools; inference bằng Qwen2.5:7b local | [website_server.py](apps/agent/pjflim_agent/website_server.py), [website_agent.py](apps/agent/pjflim_agent/website_agent.py) |
 | Tool gateway và E5 | Truy xuất catalog/FAQ/điểm/review; tìm từ khóa, fuzzy và ngữ nghĩa | [assistant-catalog.service.ts](apps/api/src/services/assistant-catalog.service.ts), [website_semantic.py](apps/agent/pjflim_agent/website_semantic.py) |
+| Nguồn điểm và review | OMDb cung cấp IMDb/Metascore; TMDB đồng bộ review vào PostgreSQL | [ratings.service.ts](apps/api/src/services/ratings.service.ts), [reviews.service.ts](apps/api/src/services/reviews.service.ts) |
+| AssistantWebService | Bổ sung Wikipedia khi nội bộ thiếu dữ liệu, giữ policy nguồn/expiry/spoiler | [assistant-web.service.ts](apps/api/src/services/assistant-web.service.ts), [web-search.ts](packages/assistant/src/web-search.ts) |
+| AssistantGenerationService | Tạo context tối thiểu, gọi Gemini, kiểm output và snapshot trước khi hiển thị | [assistant-generation.service.ts](apps/api/src/services/assistant-generation.service.ts), [gemini.ts](packages/assistant/src/gemini.ts) |
+
+#### Cấu trúc thư mục chatbot
+
+```text
+apps/web/src/pages/Assistant.tsx                 Giao diện chat và polling
+apps/web/src/components/
+  AssistantFeedback.tsx                        Điểm và review của phim
+  AssistantAnswerFeedback.tsx                  UP/DOWN cho câu trả lời
+  AssistantWebResults.tsx                      Nguồn Wikipedia và attribution
+apps/api/src/
+  controllers/assistant.controller.ts          REST và API nội bộ worker
+  dto/assistant.dto.ts                         Validation request/tool/result
+  assistant.config.ts                          Cấu hình server
+  assistant.openapi.ts                         Hợp đồng response Swagger
+  services/
+    assistant.service.ts                      Run, ngữ cảnh, lease, kiểm evidence
+    assistant-catalog.service.ts              Tools chỉ đọc và dữ liệu hiện hành
+    assistant-web.service.ts                  Wikipedia fallback
+    assistant-generation.service.ts           Context và bộ sinh Gemini
+    ratings.service.ts                        Điểm IMDb/Metascore qua OMDb
+    reviews.service.ts                        Mapping/cache review TMDB
+apps/assistant-worker/src/main.ts              Consumer RabbitMQ, gọi Python/API
+apps/agent/pjflim_agent/
+  website_server.py                           Python service private
+  website_agent.py                            Qwen/LangChain và chọn evidence
+  website_query.py                            Phân tích truy vấn/tham chiếu
+  website_semantic.py                         Dịch vụ E5 CPU
+packages/assistant/src/
+  broker.ts                                   Queue và hợp đồng wake event
+  intent.ts                                   Planner và trạng thái tìm kiếm
+  search.ts                                   Lexical, fuzzy và RRF
+  semantic.ts                                 Client E5 và cache ranking
+  web-search.ts                               Wikipedia client
+  gemini.ts                                   Gemini REST client và output checks
+packages/ratings/src/omdb.ts                    Adapter OMDb
+packages/reviews/src/tmdb.ts                    Adapter TMDB
+scripts/configure-assistant.ts                 Profile --ollama-rag
+```
+
+Website dùng các file website_* trong Python. Notebook Colab dùng agent/snapshot riêng, không phải API phục vụ website.
 
 #### Trình tự xử lý một lượt hỏi
 
@@ -298,42 +345,58 @@ sequenceDiagram
   participant DB as PostgreSQL
   participant MQ as RabbitMQ
   participant W as Assistant worker
-  participant Agent as Python / Qwen
-  User->>UI: Gửi câu hỏi
+  participant Agent as Python / Qwen qua Ollama
+  participant Search as Gateway / E5 / nguồn điểm
+  participant Web as Wikipedia
+  participant Gemini as Gemini API
+  User->>UI: Gửi câu hỏi phim
   UI->>API: POST /assistant/runs + Idempotency-Key
-  API->>DB: Transaction: run QUEUED và outbox
-  API-->>UI: 202 Accepted + run ID + Location
-  API->>MQ: Outbox dispatcher publish và nhận confirm
-  MQ->>W: Nhận tác vụ theo run ID
-  W->>API: Claim run, nhận capability/lease
-  API->>DB: Ghi RUNNING
-  alt Nhánh CATALOG
-    W->>API: fast-results: tra cứu và kiểm chứng
-  else Nhánh OLLAMA
-    W->>Agent: POST /process: run và capability
-    loop Tools trong ngân sách cho phép
-      Agent->>API: Gọi tool đọc dữ liệu qua gateway
-      API-->>Agent: Facts và evidence hợp lệ
-    end
-    Agent-->>W: Lựa chọn ID/evidence theo schema
-    W->>API: Gửi kết quả để kiểm chứng
+  API->>DB: Transaction tạo run QUEUED và outbox
+  API-->>UI: 202 Accepted + run ID
+  API->>MQ: Dispatcher publish sự kiện
+  MQ->>W: Run ID
+  W->>API: Claim capability và lease
+  W->>Agent: POST /process
+  loop Đọc tools trong ngân sách cho phép
+    Agent->>API: Tool chỉ đọc với capability
+    API->>Search: Lọc công khai và truy xuất
+    Search-->>API: Facts hiện hành
+    API-->>Agent: Evidence có ID và phiên bản
   end
-  API->>DB: Ghi trạng thái và kết quả hợp lệ
-  loop Đến khi có trạng thái kết thúc
+  Agent-->>W: Selection JSON với ID đã quan sát
+  W->>API: Gửi kết quả engine OLLAMA
+  API->>DB: Kiểm phiên, lease và evidence
+  opt Thiếu thông tin và cho phép tìm ngoài
+    API->>Web: Tra tên phim tối thiểu
+    Web-->>API: Metadata/intro cùng nguồn và revision
+  end
+  opt Có context an toàn và cấu hình Gemini
+    API->>Gemini: Task và context công khai có ID nguồn
+    Gemini-->>API: JSON đoạn trả lời và sourceIds
+  end
+  API->>API: Kiểm output, nguồn và số liệu
+  API->>DB: Kiểm lại lease/facts rồi lưu SUCCEEDED
+  loop Poll đến trạng thái kết thúc
     UI->>API: GET /assistant/runs/:id
-    API-->>UI: Trạng thái hoặc câu trả lời đã kiểm lại nguồn
+    API->>DB: Đọc run và đối chiếu dữ liệu hiện hành
+    API-->>UI: Câu trả lời, thẻ phim và nguồn còn hợp lệ
   end
-  UI-->>User: Câu trả lời, thẻ phim và nguồn
+  UI-->>User: Hiển thị Gemini · Qwen truy xuất
 ```
+
+Sơ đồ mô tả câu hỏi phim có đủ context. Lời chào/câu cần làm rõ, FAQ và tập/phát video có ngoại lệ giữ câu trả lời xác định; không phải mọi lượt đều gọi hai model. Network Wikipedia/Gemini chạy ngoài transaction; GET chỉ đọc/kiểm snapshot và không gọi lại model.
 
 Worker gia hạn lease bằng heartbeat trong lúc xử lý; capability gắn với run/generation/lease. Worker cũ không được ghi đè kết quả sau khi lease đổi hoặc lượt hỏi bị hủy. RabbitMQ chỉ mang định danh sự kiện/run, không chứa video hoặc credential. Nhánh model được xếp tuần tự trong worker local và Python giới hạn một lượt xử lý; chưa phải kiến trúc inference HA hoặc nhiều GPU.
 
-#### Hai nhánh trả lời và ngữ cảnh
+#### Phân vai model, chế độ và ngữ cảnh
 
-- **CATALOG:** nhận diện lời chào, hướng dẫn và các truy vấn rõ; dùng cùng gateway và quy tắc kiểm chứng, không gọi Qwen. UI hiển thị đúng nhãn tra cứu/phản hồi nhanh.
-- **OLLAMA:** Python dùng LangChain nối Qwen với tools chỉ đọc. Model chọn hành động và kết quả có cấu trúc; Node.js dựng câu trả lời từ dữ liệu đã xác minh. Lỗi model không được chuyển nhánh âm thầm rồi báo là Qwen đã trả lời.
-- **Ngữ cảnh:** `parentRunId` nối tối đa 5 lượt; bộ lọc, danh sách phim và thứ tự do server quản lý. Câu “phim thứ hai” dùng ID của danh sách trước; câu xã giao giữ trạng thái tìm phim. Đây là ngữ cảnh hữu hạn, chưa phải bộ nhớ dài hạn hoặc cá nhân hóa từ lịch sử xem.
-- **Phản hồi người dùng:** lưu UP/DOWN và lý do có cấu trúc; chưa dùng để tự huấn luyện lại model.
+- **Qwen/Ollama — pha RAG:** agent Python/LangChain gọi tools hoặc dùng bước đọc đã chuẩn bị, chọn ID/evidence theo JSON schema. Qwen không giữ Gemini key và không cung cấp văn bản tự do trực tiếp cho người xem.
+- **Node.js và E5 — truy xuất/kiểm nguồn:** gateway thực thi truy vấn PostgreSQL, lexical/fuzzy/semantic và đọc điểm/review; kiểm publication, bộ lọc, phiên bản và quyền. Node chỉ chuyển các facts đủ điều kiện cho pha sinh.
+- **Gemini — pha sinh:** nhận task và context công khai giới hạn; trả các đoạn có sourceIds. Node kiểm output và tự gắn citation. Gemini không có tool ghi database, không tự tìm URL hoặc tự tạo điểm phim.
+- **CATALOG — chế độ tùy chọn:** dùng khi cấu hình tra cứu không cần Qwen hoặc bật fast path. Profile hiện hành đặt ASSISTANT_ENGINE=OLLAMA, ASSISTANT_FAST_PATH=false và ASSISTANT_GENERATOR=GEMINI; câu hỏi phim không đi đường tra cứu nhanh này. Lời chào vẫn dùng mẫu tĩnh.
+- **Ngữ cảnh:** parentRunId nối tối đa 5 lượt; bộ lọc, danh sách phim và thứ tự do server quản lý. “Phim thứ hai” dùng ID từ danh sách trước; chưa có bộ nhớ dài hạn hoặc cá nhân hóa từ lịch sử riêng tư.
+- **Lỗi:** Qwen/evidence thất bại thì không gọi Gemini để đoán. Nếu chỉ Gemini lỗi, trả câu tra cứu đã kiểm với generation.provider=TEMPLATE. engine vẫn mô tả pha truy xuất, không đổi nhãn để che lỗi model.
+- **Feedback:** lưu UP/DOWN và lý do; chưa dùng để tự huấn luyện lại model.
 
 #### Hợp đồng API và trạng thái
 
@@ -348,11 +411,13 @@ Các đường dẫn sau có prefix `/api/v1`, yêu cầu phiên đăng nhập; 
 | DELETE | /assistant/runs/:id | Hủy lượt đang chờ/chạy; không phải xóa lịch sử |
 | PUT | /assistant/runs/:id/feedback | Lưu/cập nhật đánh giá câu trả lời |
 
-Trạng thái: `QUEUED → RUNNING → SUCCEEDED / FAILED / CANCELLED / TIMED_OUT`; lượt đang chờ cũng có thể bị hủy hoặc hết hạn. Lỗi xử lý được trả trong trạng thái run bằng mã an toàn; không giữ request POST mở suốt thời gian inference. Giới hạn hiện hành: 10 lượt mới/phút và 2 lượt active/owner; tối đa 4 model calls, 6 tools và 120 giây xử lý/run. Hủy được kiểm ở các boundary và chặn ghi kết quả cũ, không cam kết dừng ngay inference đang chạy trong Ollama.
+Trạng thái: `QUEUED → RUNNING → SUCCEEDED / FAILED / CANCELLED / TIMED_OUT`; lượt đang chờ cũng có thể bị hủy hoặc hết hạn. Lỗi xử lý được trả trong trạng thái run bằng mã an toàn; không giữ request POST mở suốt thời gian inference. Giới hạn hiện hành: 10 lượt mới/phút và 2 lượt active/owner; tối đa 4 lượt Qwen, 6 tool calls và 120 giây xử lý/run. Gemini có timeout12giây/call, không retry tự động và nằm trong deadline run. Hủy được kiểm ở các boundary và chặn ghi kết quả cũ, không cam kết dừng ngay inference đang chạy trong Ollama.
 
 #### Ranh giới bảo mật và triển khai local
 
 Browser chỉ gọi Node.js API. Python/worker không có kết nối PostgreSQL riêng; các thao tác đọc/ghi đi qua gateway kiểm quyền và capability. Python không nhận JWT của browser hoặc credential database; công cụ không cho phép SQL, shell hoặc thao tác quản trị tùy ý.
+
+Gemini key chỉ ở Node trong .env.assistant.local, không xuất sang Python/Ollama, queue hoặc frontend. Gemini không nhận nguyên văn câu hỏi, lịch sử chat, ID tài khoản/session/run, JWT hay URL phát video; chỉ task cố định và facts công khai đã chọn.
 
 Dịch vụ Python private dùng loopback 8010, E5 CPU dùng 8011; Ollama ở Docker network riêng và không publish cổng 11434. PostgreSQL giữ trạng thái bền; cache semantic/điểm có phạm vi và giới hạn riêng, chưa dùng Redis phân tán. Colab chạy notebook/snapshot độc lập, không phải endpoint phục vụ website.
 
@@ -360,35 +425,37 @@ Xem [hợp đồng assistant](docs/api/assistant.md), [hội thoại](docs/api/a
 
 ### Kiến trúc RAG của chatbot
 
-Chatbot dùng **RAG (Retrieval-Augmented Generation)** trên dữ liệu phim có cấu trúc, kết hợp agent gọi công cụ chỉ đọc. Backend truy xuất dữ liệu hiện hành làm bằng chứng; Qwen lựa chọn kết quả qua schema; Node.js kiểm chứng rồi dựng câu trả lời. Những câu đơn giản đi qua nhánh CATALOG và không cần gọi model.
+Chatbot dùng **RAG (Retrieval-Augmented Generation)** trên dữ liệu phim có cấu trúc: **Qwen/Ollama xử lý pha truy xuất/chọn bằng chứng → Node kiểm nguồn và đóng gói context → Gemini sinh câu trả lời**. Gateway/E5 thực thi tìm kiếm theo tools; không gửi nguyên database sang model. Sơ đồ dưới mô tả profile hai model; CATALOG là chế độ tùy chọn riêng.
 
 ```mermaid
 flowchart TD
   UI[React: câu hỏi và ngữ cảnh] --> API[Node.js: xác thực và tạo run]
-  API --> Runs[(PostgreSQL: assistant runs và outbox)]
-  Runs --> Dispatcher[Outbox dispatcher]
-  Dispatcher --> Queue[RabbitMQ]
-  Queue --> Worker[Assistant worker: claim và lease]
-  Worker --> Fast[CATALOG: xử lý nhanh]
-  Worker --> Agent[Python và LangChain]
+  API --> Runs[(PostgreSQL: run và outbox)]
+  Runs --> Queue[Dispatcher / RabbitMQ]
+  Queue --> Worker[Worker: claim và heartbeat]
+  Worker --> Agent[Python / LangChain]
   Agent <--> Model[Ollama: Qwen2.5 7B]
-  Fast --> Tools[Node.js Tool Gateway]
-  Agent <-->|Gọi tool và nhận bằng chứng| Tools
-  Tools --> Retrieve[Lọc eligibility và truy xuất]
-  Retrieve --> Catalog[(PostgreSQL: catalog và cache review)]
-  Retrieve --> Ratings[RatingsService: OMDb và cache điểm]
-  Retrieve --> Help[FAQ và hướng dẫn]
-  Retrieve <-->|Metadata công khai| E5[E5 CPU: xếp hạng ngữ nghĩa]
-  Fast --> Validate[Node.js: kiểm chứng và dựng trả lời]
-  Agent --> Validate
-  Validate --> Runs
-  UI -->|Polling trạng thái và kết quả| API
+  Agent <-->|Tool và evidence| Tools[Node.js gateway chỉ đọc]
+  Tools --> Catalog[(Catalog / cache review TMDB)]
+  Tools --> Ratings[OMDb: IMDb và Metascore]
+  Tools --> Help[FAQ]
+  Tools <-->|Metadata công khai| E5[E5 CPU: embedding và cosine]
+  Agent --> Validate[Node: kiểm selection / quyền / phiên bản]
+  Validate --> Web[Wikipedia nếu thiếu metadata]
+  Validate --> Context[Context công khai có ID nguồn]
+  Web --> Context
+  Context --> Gemini[Gemini3.1FlashLite: sinh JSON trả lời]
+  Gemini --> Check[Node: kiểm output / lease / facts / snapshot]
+  Check --> Runs
+  UI -->|GET polling| API
+  API -->|Nguồn còn hợp lệ| UI
 ```
 
 #### Nguồn kiến thức và embedding
 
 - **Catalog PostgreSQL:** tên phim, tên khác, tóm tắt, thể loại, năm, đoàn phim và tập công khai. Metadata đã xuất bản có thể được tìm thấy khi chưa có video; điều kiện phát video được kiểm riêng.
-- **Điểm và review:** IMDb/Metascore qua OMDb; metadata review từ cache TMDB. Thiếu cấu hình, mapping hoặc dữ liệu thì trả trạng thái thiếu, không suy đoán điểm.
+- **IMDb và Metacritic:** RatingsService lấy IMDb thang10 và Metascore thang100 qua OMDb, có cache. Điểm số là dữ liệu có cấu trúc từ tool, không suy ra bằng vector/model hoặc thay bằng điểm TMDB.
+- **TMDB:** ReviewsService dùng mapping đã kiểm tên/năm/loại để đồng bộ review vào PostgreSQL. Qwen nhận metadata review; Gemini hiện chỉ nhận điểm OMDb và số review hiển thị, không body review hoặc điểm tổng hợp TMDB. Thiếu key/mapping/dữ liệu thì báo rõ.
 - **FAQ:** nội dung hướng dẫn do hệ thống quản lý, được trả qua công cụ tìm trợ giúp.
 - **Embedding:** `intfloat/multilingual-e5-small`, vector 384 chiều, chạy CPU; dùng tiền tố `query:` cho câu hỏi và `passage:` cho metadata, chuẩn hóa vector rồi tính cosine similarity.
 
@@ -398,11 +465,12 @@ Website hiện tạo embedding theo nhu cầu và cache theo nội dung/phiên b
 
 1. **Nhận câu hỏi:** React gọi `POST /api/v1/assistant/runs`. Node.js kiểm đầu vào, owner, idempotency và giới hạn truy cập; lưu run cùng outbox trong một transaction.
 2. **Khôi phục ngữ cảnh:** backend lấy bộ lọc và danh sách ID do server lưu từ lượt trước, xác định tham chiếu như “phim thứ hai”. Phim không còn công khai phải được kiểm lại; client không tự cấp bằng chứng đáng tin cậy.
-3. **Chọn nhánh:** lời chào, FAQ hoặc truy vấn nhận diện rõ dùng CATALOG. Nhánh OLLAMA chuyển câu hỏi qua worker sang Python/Qwen; model chỉ sử dụng các công cụ được cho phép.
+3. **Điều phối RAG:** profile hiện hành chuyển câu hỏi phim qua worker sang Python/Qwen. Agent chỉ dùng tools được cấp; Node có thể chuẩn bị một số bước đọc theo truy vấn rõ. Lời chào dùng mẫu tĩnh, CATALOG/fast path cho phim chỉ chạy khi cấu hình riêng.
 4. **Truy xuất:** áp dụng bộ lọc và điều kiện hiển thị; tìm từ khóa/tên khác, fuzzy cho lỗi gõ. Khi bật semantic và truy vấn phù hợp, E5 bổ sung kết quả theo ý nghĩa. Truy vấn đã khớp tên rõ hoặc quá ngắn có thể bỏ qua E5.
 5. **Hợp nhất thứ hạng:** RRF cộng `1 / (60 + thứ_hạng)` từ danh sách lexical và semantic; semantic hiện cần cosine >= 0,78. Khớp tên chính xác được ưu tiên. Không dùng điểm tương đồng này như điểm chất lượng phim hoặc độ tin cậy đã hiệu chuẩn.
 6. **Bổ sung bằng chứng:** tools lấy chi tiết, tập công khai, điểm số/thông tin review hoặc FAQ. Qwen chọn ID và bằng chứng đã quan sát qua `finish_answer`/schema JSON; không truy cập SQL, shell hoặc web tùy ý.
-7. **Kiểm chứng và hiển thị:** Node.js kiểm ID, nguồn, phiên bản dữ liệu, quyền hiển thị và bộ lọc trước khi dựng câu trả lời/thẻ phim. React polling `GET /api/v1/assistant/runs/{id}`; hiện chưa stream token bằng SSE.
+7. **Kiểm nguồn và bổ sung:** Node kiểm ID, phiên bản, quyền hiển thị và bộ lọc; khi thiếu metadata phù hợp, tìm Wikipedia theo policy và lựa chọn tìm ngoài. Context chỉ chứa các trường công khai cần dùng và ID nguồn tạm.
+8. **Sinh và hiển thị:** Gemini viết JSON có sourceIds. Node kiểm schema/ID/số liệu, đối chiếu lại lease/phiên/facts rồi lưu snapshot. React polling `GET /api/v1/assistant/runs/{id}`; GET không inference và hiện chưa stream token bằng SSE.
 
 Ví dụ “Tìm phim khoa học viễn tưởng sau năm 2020” dùng bộ lọc năm/thể loại và truy xuất catalog. Sau khi người dùng chọn một phim rồi hỏi “Điểm IMDb phim này?”, hệ thống giữ tham chiếu và gọi `get_title_feedback` để trả điểm có nguồn. Đây là tra cứu hai bước, chưa phải bộ xếp hạng toàn catalog theo điểm IMDb.
 
@@ -417,14 +485,46 @@ Ví dụ “Tìm phim khoa học viễn tưởng sau năm 2020” dùng bộ l�
 | E5 ranker | Embedding, cache vector và cosine | [website_semantic.py](apps/agent/pjflim_agent/website_semantic.py) |
 | Agent Qwen | LangChain tool calling và lựa chọn có cấu trúc | [website_agent.py](apps/agent/pjflim_agent/website_agent.py) |
 | Queue worker | Claim, heartbeat, chọn engine và gửi kết quả | [main.ts](apps/assistant-worker/src/main.ts) |
+| Bổ sung nguồn web | Wikipedia fallback có revision/expiry | [assistant-web.service.ts](apps/api/src/services/assistant-web.service.ts) |
+| Context và bộ sinh | Context công khai, Gemini và kiểm snapshot/output | [assistant-generation.service.ts](apps/api/src/services/assistant-generation.service.ts), [gemini.ts](packages/assistant/src/gemini.ts) |
 
 #### Giới hạn và nguyên tắc grounding
 
-- Model chỉ đọc dữ liệu qua gateway; không nhận tài khoản, mật khẩu, lịch sử riêng tư hoặc URL phát video. Node.js dựng câu trả lời từ facts đã kiểm, không trả thẳng văn bản tự do của model.
+- Model chỉ đọc dữ liệu qua gateway; không nhận tài khoản, mật khẩu, lịch sử riêng tư hoặc URL phát video. Node.js dựng câu trả lời từ facts đã kiểm. Khi bật Gemini, có thêm bước diễn đạt JSON có ID nguồn và kiểm output; không trả thẳng văn bản Qwen hoặc cho model tự cấp nguồn.
 - Tool review chỉ cung cấp metadata, không gửi body bài review bên thứ ba vào model hoặc embedding. Đoạn trích hiển thị trên UI theo chính sách riêng không đồng nghĩa quyền tóm tắt/dịch bằng LLM.
 - Lỗi semantic có thể chuyển sang lexical/fuzzy với thông báo phù hợp; lỗi Qwen không được che bằng kết quả CATALOG mang nhãn OLLAMA.
 - Gợi ý “phim tương tự” hiện dùng độ giống metadata; chưa phải cá nhân hóa chatbot theo lịch sử riêng tư. Feedback người dùng được lưu, chưa tự huấn luyện lại model.
-- Chưa có search web tự do trong chatbot website. Colab là môi trường thử nghiệm độc lập; mô tả kiến trúc này không thay thế nghiệm thu chất lượng RAG hoặc tải production.
+- Có fallback Wikipedia giới hạn tự động, có thể tắt; Gemini tùy chọn diễn đạt từ nguồn đã truy xuất. Chưa có search web tự do hoặc tự tổng hợp review. Colab là môi trường thử nghiệm độc lập; mô tả kiến trúc này không thay thế nghiệm thu chất lượng RAG hoặc tải production.
+
+### Sinh câu trả lời bằng Gemini
+
+Chế độ hiện hành theo yêu cầu: **Qwen/Ollama điều phối RAG → gateway/E5 truy xuất → backend kiểm nguồn → Gemini sinh câu trả lời**. Dùng `npm.cmd run assistant:rag:configure` rồi `npm.cmd run assistant:start:local`; profile tắt fast path để câu hỏi phim đi qua Qwen trước Gemini. Key Gemini chỉ ở Node. Giao diện thành công ghi **Gemini · Qwen truy xuất**.
+
+Cấu hình server được tách theo nguồn; chỉ dùng key do nhà cung cấp cấp, không đặt trong VITE_:
+
+| File riêng tư | Biến cần cấu hình |
+| --- | --- |
+| .env.assistant.local | GEMINI_API_KEY, GEMINI_MODEL, ASSISTANT_ENGINE=OLLAMA, ASSISTANT_FAST_PATH=false, ASSISTANT_GENERATOR=GEMINI |
+| .env.api.local | OMDB_API_KEY, TMDB_API_READ_TOKEN, REVIEWS_ENABLED=true |
+
+Review TMDB cần admin liên kết đúng phim và chủ động đồng bộ trước khi chatbot đọc cache. Xem [điểm OMDb](docs/api/ratings.md) và [mapping/review TMDB](docs/api/reviews.md). Các biến nguồn độc lập: Gemini key không thay được key OMDb/TMDB.
+
+Backend đã có adapter Gemini sau bước tra kho/Wikipedia. Thêm GEMINI_API_KEY và GEMINI_MODEL vào .env.assistant.local, đặt ASSISTANT_GENERATOR=GEMINI rồi restart API. Không đặt key trong VITE_ hay frontend. Thiếu key hoặc API lỗi vẫn trả câu trả lời tra cứu; chỉ lượt thực sự dùng model mới hiện nhãn Gemini.
+
+Gemini nhận task và dữ liệu phim công khai đã chọn; không nhận câu hỏi nguyên văn, lịch sử chat, ID tài khoản hay body review. Kết quả có nguồn, kiểm JSON/ID/số liệu và được đối chiếu lại dữ liệu hiện hành trước hiển thị; vẫn cần đánh giá hallucination bằng dữ liệu thực tế. Tắt bằng ASSISTANT_GENERATOR=TEMPLATE. Luồng Qwen/Colab độc lập, không đổi engine truy xuất. Xem [cấu hình, kiến trúc và kiểm thử Gemini](docs/api/assistant-gemini.md).
+
+### Tìm web khi thiếu dữ liệu
+
+Mở /assistant và hỏi **Tìm phim Interstellar**. **Tìm thêm trên Wikipedia khi thiếu dữ liệu** đã bật mặc định theo yêu cầu tự động tra cứu. Hệ thống tra kho trước; khi kết quả rỗng hoặc thiếu metadata phù hợp, backend tìm Wikipedia tiếng Việt/Anh và hiển thị nguồn tham khảo riêng. Không cần API key mới.
+
+- Khi không có phim khớp tên hoặc thiếu metadata, chatbot tự tìm nguồn bổ sung; hỗ trợ cả “Tìm phim Tên phim” và tên đặt trong ngoặc kép. Các ứng viên nội bộ gần nghĩa không được coi là đã tìm đúng tên.
+- Tùy chọn mặc định bật; API bỏ qua `allowExternalSearch` sẽ dùng true. Có thể bỏ chọn hoặc gửi false để chỉ dùng kho; mỗi lượt đánh giá độc lập, không thừa kế lựa chọn của parent.
+- Một nguồn phù hợp được dùng trực tiếp trong câu trả lời có citation [1] và link bài/phiên bản; tránh spoiler chỉ dùng tên/mô tả ngắn. Nhiều mục cùng tên sẽ hỏi rõ thay vì tự ghép thông tin. Chưa xác minh khả năng xem trên pj-Flim; không tự tạo phim hoặc nút Xem.
+- Tránh tiết lộ nội dung sẽ không tải đoạn giới thiệu; bỏ chọn ở lượt hỏi mới để đọc tối đa 700 ký tự có attribution.
+- Điểm/review vẫn dùng OMDb/TMDB. Phần web do Node.js xử lý theo nguồn, không gửi text web tới Qwen hoặc Colab; Gemini tùy chọn nhận context công khai giới hạn để diễn đạt, không ghép nhiều mục trùng tên.
+- Tắt toàn hệ thống bằng `ASSISTANT_WEB_SEARCH=false`. Web lỗi không làm mất kết quả nội bộ; điều kiện “trong kho” và bộ lọc cứng vẫn được giữ.
+
+Xem [hợp đồng tìm web](docs/api/assistant-web-search.md) và [kiểm thử](docs/testing/assistant-web-search-2026-12-04.md). Kiểm provider/privacy/cache bằng `npm.cmd run test:assistant:web`.
 
 ### Google Colab: thử nghiệm độc lập
 
@@ -472,6 +572,7 @@ Xem [OpenAPI JSON](docs/api/openapi.json), [API runbook](docs/api/README.md) và
 ```powershell
 npm.cmd run build:all
 npm.cmd run test:assistant:search
+npm.cmd run test:assistant:web
 npm.cmd run test:catalog:metadata
 node.exe --test tests/cloudinary-image.test.mjs
 npm.cmd run test:agent:export
@@ -495,12 +596,14 @@ Bằng chứng gần nhất được ghi theo phạm vi, không cộng thành m�
 | --- | --- |
 | Metadata catalog và hồi quy API | 2.833 checks trên database tạm, gồm 50 metadata-catalog/275 frontend/1.099 auth-security |
 | Chatbot sau sửa lời chào | 177 logic và 733 API/E2E, gồm 240 search-v2/50 E2E |
+| Profile Ollama RAG → Gemini | 1.065 checks trên fixture API/database/Chrome/queue, gồm58Gemini/56E2E; model/provider trong suite là fixture |
+| Hai model thật trên website | Hitpig! và Moonrise Kingdom đều SUCCEEDED/OLLAMA/GEMINI/GENERATED; logsOllama có2lượt chat200, có citation và không pageerror |
 | Website thật sau sửa lời chào | 7 lượt Chrome thành công, giữ ordinal/refinement, 0 pageerror, mobile390px không tràn |
 | Python agent | 199 tests:197 đạt,2 skip widget tùy chọn; unit fixtures |
 | Qwen local trước bản sửa lời chào | Có kiểm API/model thật; lời chào mới dùng CATALOG, không gọi đó là inference |
 | Benchmark search | 200 biến thể curated/synthetic, top5 97,5%; chưa phải đánh giá người dùng thực |
 
-Report chi tiết: [search v2](docs/testing/assistant-search-v2-2026-12-03.md), [metadata](docs/api/metadata-catalog.md), [model local](docs/api/assistant-local-model.md). Notebook sạch output/source-check không đồng nghĩa đã chạy lại Colab.
+Report chi tiết: [hai model và Gemini](docs/testing/assistant-gemini-2026-12-04.md), [search v2](docs/testing/assistant-search-v2-2026-12-03.md), [metadata](docs/api/metadata-catalog.md), [model local](docs/api/assistant-local-model.md). Notebook sạch output/source-check không đồng nghĩa đã chạy lại Colab.
 
 ## Khắc phục lỗi
 
@@ -526,7 +629,7 @@ Log/runtime nằm dưới `.local/`. Khi chia sẻ lỗi chỉ gửi phần đã
 - URL Cloudinary có chữ ký hiện không có TTL CDN tương ứng với thời hạn phiên API. Đóng phiên chặn API/telemetry nhưng không thu hồi ngay URL đã cấp; chưa DRM.
 - H.264/AAC có nhiều mức theo nguồn; chưa per-title/VMAF/HDR/HEVC/AV1/DASH.
 - Search E5 hiện scan tập eligible và cache exact scoring; cần ANN/index bền, indexing worker và benchmark catalog lớn.
-- Chatbot xã giao dùng mẫu giới hạn; chưa bảo đảm hiểu mọi câu tự nhiên, chưa search web production hoặc tự học từ feedback.
+- Chatbot xã giao dùng mẫu giới hạn; chưa bảo đảm hiểu mọi câu tự nhiên. Có fallback Wikipedia theo consent, chưa search web tổng quát/production hoặc tự học từ feedback.
 - Chưa cá nhân hóa chatbot bằng lịch sử riêng tư, neural reranker hoặc tự tóm tắt toàn bộ review. Review body không được gửi model.
 - Gợi ý hiện là content-based; collaborative filtering/A-B testing và đánh giá người dùng thật còn trong roadmap.
 - Redis, SSR và dịch vụ Colab luôn bật chưa có. Không dùng Colab free làm máy chủ thường trực.
@@ -546,7 +649,7 @@ Log/runtime nằm dưới `.local/`. Khi chia sẻ lỗi chỉ gửi phần đã
 | Điểm và review | [OMDb](docs/api/ratings.md), [TMDB](docs/api/reviews.md), [Viewer reviews](docs/api/viewer-reviews.md) |
 | Admin mở rộng | [Moderation/health/CSV](docs/api/admin-advanced.md), [Bulk catalog](docs/api/catalog-batches.md) |
 | Gợi ý/lượt xem | [Recommendations](docs/api/recommendations.md), [View statistics](docs/api/view-statistics.md) |
-| Chatbot | [API](docs/api/assistant.md), [Qwen local](docs/api/assistant-local-model.md), [Search v2](docs/api/assistant-search-v2.md) |
+| Chatbot | [API](docs/api/assistant.md), [Qwen local](docs/api/assistant-local-model.md), [Search v2](docs/api/assistant-search-v2.md), [Web fallback](docs/api/assistant-web-search.md), [Gemini](docs/api/assistant-gemini.md) |
 | Colab | [Notebook](notebooks/movie-agent-colab.ipynb), [Source/hướng dẫn](apps/agent/README.md), [Nghiệm thu](docs/testing/colab-acceptance-2026-11-25.md) |
 
 Khi sửa dự án, đọc [AGENTS.md](AGENTS.md), [agent.md](agent.md) và [memory.md](memory.md). Cấu hình thực tế, dữ liệu người dùng, media, log, checkpoint và trọng số model chỉ lưu ở môi trường riêng.

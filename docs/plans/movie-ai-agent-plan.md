@@ -1,6 +1,6 @@
 # Kế hoạch xây dựng AI agent cho pj-Flim
 
-Ngày: 13/11/2026. Cập nhật: 03/12/2026 — Asia/Saigon. Phiên bản: 1.15.
+Ngày: 13/11/2026. Cập nhật: 04/12/2026 — Asia/Saigon. Phiên bản: 1.19.
 Trạng thái: **WEBSITE_OLLAMA_LOCAL_VERIFIED / COLAB_REPORTED_DEMO_CHECKS — các gate nghiệm thu đầy đủ còn mở**.
 
 Người dùng giữ Google Colab để thử notebook và ngày03/12 chọn thêm Qwen local cho chatbot website. Website đã có endpoint Ollama riêng trên máy qua Docker GPU; model Qwen2.5:7b dùng LangChain/tools gateway và JSON selection có bằng chứng. CATALOG vẫn là chế độ tra cứu cấu hình riêng, không giả làm LLM. Report Colab người dùng cung cấp đã qua16 kiểm tra tự khai demo, nhưng nghiệm thu manual/reset/nguồn thật còn mở; việc chạy Qwen website không hoàn tất các gate Colab/E5.
@@ -712,3 +712,19 @@ Có benchmark200biếnthể curated và kiểm thử API/Chrome/queue/model/embe
 
 ## Sửa nhận diện lời chào website — 03/12/2026
 Lời chào không phải truy vấn catalog. Node nhận diện hoàn chỉnh một số câu Việt/Anh thông dụng trước phân tích bộ lọc, kể cả khi fast path tắt. Câu trả lời từ HELP server có proof/version như cũ, engine CATALOG đúng thực tế; không gọi đây là Qwen inference. Lượt xã giao giữ query/bộ lọc/candidate IDs server-owned để hỏi tiếp theo số thứ tự; vẫn kiểm lại owner/publication/depth. Tên phim Hello/Hi trong yêu cầu tìm rõ hoặc dấu ngoặc kép không bị nuốt. 177 logic/733 backend-E2E và 7 lượt Chrome local đạt. Không đổi Python/notebook hoặc gate Colab. [Chi tiết](../api/assistant-search-v2.md).
+
+## 04/12/2026 — Website có fallback metadata Wikipedia
+
+Có opt-in từng run, nguồn vi/en qua API cố định, query minimization, expiry/policy/attribution và UI nguồn ngoài. Node.js bổ sung sau model/CATALOG, không gửi text web tới Qwen/Colab và không tạo localTitleId/playback giả. Fetch ngoài transaction; kết quả nội bộ và bộ lọc luôn ưu tiên. AG12/AG13 tiếp tục IN_PROGRESS; AG14 có một phần UI/Chrome của fallback nhưng chưa hoàn tất router WEB/HYBRID/AUTO, generic source policy hoặc benchmark production. Không đổi notebook/Python hoặc đóng gate Colab. [Runbook](../api/assistant-web-search.md), [bằng chứng](../testing/assistant-web-search-2026-12-04.md).
+
+## Tự động tìm bổ sung theo yêu cầu mới — 04/12/2026
+
+Default allowExternalSearch=true và UI bật sẵn; false vẫn tắt, đánh giá độc lập từng lượt. Tên rõ không bắt buộc ngoặc kép. Dùng một nguồn hợp lệ để dựng answer có [1], không chỉ link; vẫn không gửi bài web tới Qwen/Colab hoặc tự ghép nhiều mục trùng tên. Không đóng gate generic WEB/HYBRID/AUTO/production.
+
+## Gemini diễn đạt sau truy xuất — 04/12/2026
+
+Đã thêm adapter REST Gemini trong Node, context phim công khai/nguồn Wiki giới hạn, JSON + ID nguồn, fallback xác định và kiểm snapshot/current facts. Engine tìm kiếm vẫn CATALOG/OLLAMA, không chuyển Colab thành API. Không gửi raw chat/review body hoặc cho model tự mở URL. [Runbook](../api/assistant-gemini.md); kiểm mock và nghiệm thu live được tách rõ trong [báo cáo](../testing/assistant-gemini-2026-12-04.md). Còn key/model thật, benchmark chất lượng/hallucination và quota/chi phí đa replica trước production; không coi AG12–14 hoặc production đã hoàn tất.
+
+## Phân vai Ollama RAG và Gemini — 04/12/2026
+
+Theo yêu cầu mới, profile assistant:rag:configure đặt ENGINE=OLLAMA/FAST_PATH=false/GENERATOR=GEMINI. Câu hỏi phim qua Qwen/LangChain đọc tools chọn evidence, Node/E5 thực thi truy xuất và kiểm nguồn, Gemini nhận context công khai để sinh câu trả lời. Key Gemini chỉ ở Node. Xã giao tĩnh giữ ngoại lệ; Qwen thất bại không gọi Gemini để đoán. [Hướng dẫn phân vai](../api/assistant-gemini.md); local profile đã áp dụng, nghiệm thu fixture/live theo [báo cáo](../testing/assistant-gemini-2026-12-04.md). Không thêm schema/endpoint hoặc đổi gate production/Colab.
