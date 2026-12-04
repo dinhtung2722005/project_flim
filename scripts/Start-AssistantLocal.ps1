@@ -13,6 +13,21 @@ if(-not(Test-Path -LiteralPath (Join-Path $pjDeps 'langchain_ollama'))){
  docker run --rm --mount "type=bind,source=$pjDeps,target=/deps" --mount "type=bind,source=$pjAssistantRoot\apps\agent,target=/app,readonly" python:3.12-slim python -m pip install --disable-pip-version-check --target /deps -r /app/requirements-website.txt
  if($LASTEXITCODE -ne 0){throw 'Assistant Python dependency installation failed.'}
 }
+$pjNetworkArgs=@()
+$pjAgentLines=Get-Content -LiteralPath '.local\assistant\agent.env'
+if(($pjAgentLines -contains 'ASSISTANT_ENGINE=OLLAMA') -and ($pjAgentLines -contains 'ASSISTANT_OLLAMA_ORIGIN=http://pj-flim-assistant-ollama:11434')){
+ $pjNetworkLabel=docker network inspect --format '{{json .Labels}}' pj-flim-assistant-local | ConvertFrom-Json
+ if($LASTEXITCODE -ne 0 -or $pjNetworkLabel.'pj-flim.service' -ne 'assistant-model'){throw 'Run npm.cmd run assistant:model:setup before starting the local model.'}
+ $pjModelLabel=docker inspect --format '{{json .Config.Labels}}' pj-flim-assistant-ollama | ConvertFrom-Json
+ if($LASTEXITCODE -ne 0 -or $pjModelLabel.'pj-flim.service' -ne 'assistant-model'){throw 'Local model container ownership is invalid.'}
+ docker start pj-flim-assistant-ollama | Out-Null
+ if($LASTEXITCODE -ne 0){throw 'Local model could not start.'}
+ $pjNetworkArgs=@('--network','pj-flim-assistant-local')
+}
+if((Get-Content -LiteralPath '.env.assistant.local') -contains 'ASSISTANT_SEMANTIC_SEARCH=true'){
+ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantSemantic.ps1
+ if($LASTEXITCODE -ne 0){throw 'Semantic search startup failed.'}
+}
 $pjContainerName='pj-flim-assistant-agent'
 $pjExistingId=docker ps -aq --filter "name=^/$pjContainerName$"
 if($pjExistingId){
@@ -21,7 +36,7 @@ if($pjExistingId){
  docker stop $pjExistingId | Out-Null
  docker rm $pjExistingId | Out-Null
 }
-docker run -d --name $pjContainerName --label pj-flim.service=assistant-agent --restart unless-stopped -p 127.0.0.1:8010:8010 --env-file "$pjAssistantRoot\.local\assistant\agent.env" --mount "type=bind,source=$pjDeps,target=/deps,readonly" --mount "type=bind,source=$pjAssistantRoot\apps\agent,target=/app,readonly" -e PYTHONPATH=/deps:/app -w /app python:3.12-slim python -m pjflim_agent.website_server
+docker run @pjNetworkArgs -d --name $pjContainerName --label pj-flim.service=assistant-agent --restart unless-stopped -p 127.0.0.1:8010:8010 --env-file "$pjAssistantRoot\.local\assistant\agent.env" --mount "type=bind,source=$pjDeps,target=/deps,readonly" --mount "type=bind,source=$pjAssistantRoot\apps\agent,target=/app,readonly" -e PYTHONPATH=/deps:/app -w /app python:3.12-slim python -m pjflim_agent.website_server
 if($LASTEXITCODE -ne 0){throw 'Assistant private service failed to start.'}
 $pjPythonReady=$false
 for($pjProbe=0;$pjProbe -lt 40;$pjProbe++){

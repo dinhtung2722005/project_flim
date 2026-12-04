@@ -66,7 +66,9 @@
     "db:admin-advanced": "ts-node --project apps/api/tsconfig.json scripts/admin-advanced-migrate.ts",
     "test:admin-advanced": "ts-node --project apps/api/tsconfig.json tests/admin-advanced.integration.ts",
     "db:catalog-batches": "ts-node --project apps/api/tsconfig.json scripts/catalog-batches-migrate.ts",
-    "test:catalog-batches": "ts-node --project apps/api/tsconfig.json tests/catalog-batches.integration.ts"
+    "test:catalog-batches": "ts-node --project apps/api/tsconfig.json tests/catalog-batches.integration.ts",
+    "assistant:model:setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Install-AssistantModelLocal.ps1 -EnableAssistant",
+    "assistant:start:local": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantLocal.ps1"
   },
   "engines": {
     "node": ">=22.12"
