@@ -33,6 +33,11 @@ const safeLink = (value: unknown) =>
   )
     ? value
     : "/help";
+const isConversation = (result: Row) =>
+  result.kind === "HELP" &&
+  result.sources?.some(
+    (s: Row) => s.kind === "HELP" && s.entityId?.startsWith("chat-"),
+  );
 export function AssistantPage() {
   const { user } = useAuth();
   const [params] = useSearchParams();
@@ -615,7 +620,11 @@ export function AssistantPage() {
               {t.run?.result && (
                 <>
                   <small className="assistant-engine">
-                    {t.run.engine === "CATALOG" ? "Tra cứu nhanh" : "Qwen"}
+                    {isConversation(t.run.result)
+                      ? "Phản hồi nhanh"
+                      : t.run.engine === "CATALOG"
+                        ? "Tra cứu nhanh"
+                        : "Qwen"}
                     {Number.isFinite(t.run.totalDurationMs ?? t.run.durationMs)
                       ? " · " +
                         (
@@ -624,10 +633,12 @@ export function AssistantPage() {
                         " giây"
                       : ""}
                   </small>
-                  <AppliedFilters
-                    filters={t.run.result.appliedFilters ?? {}}
-                    genres={genres.data?.data ?? []}
-                  />
+                  {!isConversation(t.run.result) && (
+                    <AppliedFilters
+                      filters={t.run.result.appliedFilters ?? {}}
+                      genres={genres.data?.data ?? []}
+                    />
+                  )}
                   {t.run.result.notices?.map(
                     (notice: string, index: number) => (
                       <p className="assistant-notice" key={index}>
@@ -743,7 +754,9 @@ export function AssistantPage() {
                       ))}
                     </ul>
                   )}
-                  <AssistantAnswerFeedback run={t.run} />
+                  {!isConversation(t.run.result) && (
+                    <AssistantAnswerFeedback run={t.run} />
+                  )}
                   {t.run.result.sources?.length > 0 && (
                     <details className="assistant-sources">
                       <summary>

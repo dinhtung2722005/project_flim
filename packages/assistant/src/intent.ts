@@ -1,4 +1,5 @@
 import { normalized } from "./search";
+import { conversationTopic, stripConversationPrefix } from "./conversation";
 export type SearchFilters = {
   kind?: string;
   year?: number;
@@ -27,6 +28,7 @@ export type FastPlan = {
   titleId?: string;
   candidates?: string[];
   clarification?: string;
+  conversational?: boolean;
 };
 const countries: [string, string[]][] = [
   ["KR", ["han quoc", "han"]],
@@ -54,6 +56,21 @@ const synonyms: Record<string, string[]> = {
 };
 const escape = (s: string) => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
 const unique = (a: string[]) => [...new Set(a)];
+// Social turns are deterministic in every engine mode and retain movie context.
+export function conversationPlan(
+  message: string,
+  filters: SearchFilters = {},
+): FastPlan | null {
+  const topic = conversationTopic(message);
+  return topic
+    ? {
+        intent: "HELP",
+        query: topic,
+        filters: { ...filters },
+        conversational: true,
+      }
+    : null;
+}
 export function searchPlan(
   message: string,
   forced: SearchFilters = {},
@@ -62,7 +79,9 @@ export function searchPlan(
   context?: string | null,
   candidates: string[] = [],
 ): FastPlan | null {
-  let q = normalized(message),
+  const social = conversationPlan(message, forced);
+  if (social) return social;
+  let q = normalized(stripConversationPrefix(message)),
     rest = q;
   const filters: SearchFilters = { ...forced };
   const ordinal =

@@ -260,6 +260,109 @@ export async function runAssistantSearchV2Checks(c: any) {
     const conflict = await fast("Tìm phim từ 2025 đến 2020");
     eq(conflict.run.result.kind, "NEEDS_INPUT");
     ok(conflict.run.result.answer.includes("mâu thuẫn"));
+    // Social utterances never invoke movie search, with fast mode on or off.
+    for (const enabled of ["true", "false"]) {
+      process.env.ASSISTANT_FAST_PATH = enabled;
+      for (const [message, topic] of [
+        ["hi", "greeting"],
+        ["Xin chào bạn!", "greeting"],
+        ["Cảm ơn bạn", "thanks"],
+        ["Tạm biệt", "goodbye"],
+        ["Bạn là ai?", "capabilities"],
+        ["Bạn có thể làm gì?", "capabilities"],
+      ]) {
+        const social = await fast(message, {
+          filters: { year: 2024, country: "KR" },
+        });
+        eq(social.run.result.kind, "HELP");
+        eq(social.run.result.cards.length, 0);
+        eq(
+          social.run.result.sources.map((s: any) => s.entityId),
+          ["chat-" + topic],
+        );
+        ok(!social.run.result.answer.includes("Chưa tìm thấy"));
+        ok(!/[!?]:/.test(social.run.result.answer));
+        const steps = await c.f.query(
+          "SELECT tool FROM movie.assistant_run_steps WHERE run_id=$1",
+          [social.run.id],
+        );
+        eq(
+          steps.rows.map((s: any) => s.tool),
+          ["search_help"],
+        );
+      }
+    }
+    process.env.ASSISTANT_FAST_PATH = "true";
+    const named = await fast("Tìm phim Sunshine", { filters: { year: 2024 } });
+    eq(named.run.result.cards.length, 2);
+    const ordered = named.run.result.cards.map((x: any) => x.id);
+    const hello = await fast("hi", { parentRunId: named.run.id }, named.user);
+    const thanks = await fast(
+      "cảm ơn",
+      { parentRunId: hello.run.id },
+      named.user,
+    );
+    const second = await fast(
+      "Nội dung phim thứ hai",
+      { parentRunId: thanks.run.id },
+      named.user,
+    );
+    eq(second.claim.run.candidateTitleIds, ordered);
+    eq(
+      second.run.result.cards.map((x: any) => x.id),
+      [ordered[1]],
+    );
+    const afterSocialRefine = await fast(
+      "Chỉ lấy phim đang xem được",
+      { parentRunId: thanks.run.id },
+      named.user,
+    );
+    eq(afterSocialRefine.run.result.kind, "EMPTY");
+    eq(afterSocialRefine.run.result.appliedFilters.year, 2024);
+    const state = await c.f.query(
+      "SELECT options FROM movie.assistant_runs WHERE id=$1",
+      [afterSocialRefine.run.id],
+    );
+    eq(state.rows[0].options.searchState.query, "sunshine");
+    eq(state.rows[0].options.searchState.filters.playableOnly, true);
+    const singleHello = await fast(
+      "hello",
+      { parentRunId: initial.run.id },
+      initial.user,
+    );
+    const singleFollowup = await fast(
+      "Diễn viên phim này",
+      { parentRunId: singleHello.run.id },
+      initial.user,
+    );
+    eq(
+      singleFollowup.run.result.cards.map((x: any) => x.id),
+      [good.titleId],
+    );
+    // Parent ownership remains enforced for social messages.
+    await c.expect(
+      c
+        .api("post", "/api/v1/assistant/runs", other.token)
+        .set("Idempotency-Key", randomUUID())
+        .send({ message: "hi", parentRunId: named.run.id }),
+      404,
+      "RESOURCE_NOT_FOUND",
+    );
+    checks++;
+    // A social turn cannot make a subsequently hidden candidate selectable.
+    await c.f.query(
+      "UPDATE movie.titles SET publication_status='DRAFT',published_at=NULL WHERE id=$1",
+      [ordered[1]],
+    );
+    await c.expect(
+      c
+        .api("post", "/api/v1/assistant/runs", named.user.token)
+        .set("Idempotency-Key", randomUUID())
+        .send({ message: "Nội dung phim thứ hai", parentRunId: hello.run.id }),
+      409,
+      "AGENT_CONTEXT_CHANGED",
+    );
+    checks++;
     return checks;
   } finally {
     for (const [key, value] of Object.entries({

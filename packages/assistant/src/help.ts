@@ -1,5 +1,33 @@
 export const HELP_ARTICLES = [
   {
+    id: "chat-greeting",
+    heading: "Xin chào!",
+    text: "Mình là trợ lý pj-Flim. Bạn muốn tìm phim gì hôm nay? Bạn có thể hỏi “Tìm phim hài Hàn Quốc”, “Có phim nào đang xem được?” hoặc chọn một phim để hỏi điểm IMDb, Metacritic và review đã lưu.",
+    keywords: "",
+    url: "/help#chat-greeting",
+  },
+  {
+    id: "chat-thanks",
+    heading: "Rất vui được giúp bạn!",
+    text: "Bạn cứ hỏi tiếp nhé. Mình có thể tìm phim, tra nội dung, số tập, điểm và review đã có trong kho.",
+    keywords: "",
+    url: "/help#chat-thanks",
+  },
+  {
+    id: "chat-goodbye",
+    heading: "Hẹn gặp lại bạn!",
+    text: "Khi cần tìm phim hoặc hỏi về pj-Flim, bạn cứ quay lại đây nhé.",
+    keywords: "",
+    url: "/help#chat-goodbye",
+  },
+  {
+    id: "chat-capabilities",
+    heading: "Mình có thể giúp gì?",
+    text: "Mình là trợ lý pj-Flim, có thể tìm phim trong kho theo tên, nội dung và bộ lọc; gợi ý phim tương tự; tra số tập, diễn viên, điểm IMDb/Metacritic và review đã lưu; hướng dẫn dùng website. Bạn có thể hỏi tiếp “phim thứ hai” hoặc “chỉ lấy phim đang xem được”. Điểm hoặc review chưa có dữ liệu sẽ được báo rõ.",
+    keywords: "",
+    url: "/help#chat-capabilities",
+  },
+  {
     id: "external-ratings",
     heading: "Điểm IMDb và Metascore",
     text: "Trang chi tiết phim có mục điểm IMDb (thang 10) và Metacritic Metascore (thang 100), lấy qua OMDb khi có dữ liệu khớp tên, năm và loại phim. Chưa có dữ liệu sẽ hiện Chưa có điểm. Trợ lý có thể tra điểm và metadata review TMDB đã lưu khi bạn chọn hoặc nêu đúng tên phim. Review chỉ hiện đoạn trích khi tắt tránh tiết lộ nội dung. Trợ lý không tự đoán điểm hoặc tóm tắt review.",

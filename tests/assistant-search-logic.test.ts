@@ -69,6 +69,60 @@ async function main() {
     searchPlan("Tìm phim từ 2025 đến 2020", {}, undefined, genres)!.intent,
     "CLARIFY",
   );
+  for (const [message, topic] of [
+    ["hi", "greeting"],
+    ["HI!", "greeting"],
+    ["hello", "greeting"],
+    ["Xin chào bạn!", "greeting"],
+    ["chào trợ lý nhé", "greeting"],
+    ["alo", "greeting"],
+    ["Cảm ơn bạn!", "thanks"],
+    ["ok cảm ơn", "thanks"],
+    ["thanks", "thanks"],
+    ["Tạm biệt", "goodbye"],
+    ["Bye bye!", "goodbye"],
+    ["Hẹn gặp lại", "goodbye"],
+    ["Bạn là ai?", "capabilities"],
+    ["Bạn có thể làm gì?", "capabilities"],
+    ["Bạn giúp được gì?", "capabilities"],
+    ["Who are you?", "capabilities"],
+  ]) {
+    for (const filters of [{}, previous.filters]) {
+      const social = searchPlan(message, filters, previous, genres, id, [
+        id,
+        other,
+      ])!;
+      eq(social.intent, "HELP");
+      eq(social.query, "chat-" + topic);
+      eq(social.conversational, true);
+      eq(social.filters, filters);
+    }
+  }
+  for (const [message, query] of [
+    ["Tìm phim Hello", "hello"],
+    ['Tìm phim "Hi"', "hi"],
+    ["Hello Kitty", ""],
+    ["Hi, tìm phim Hitpig", "hitpig"],
+    ["Xin chào bạn, tìm phim 1917", "1917"],
+    ["Cảm ơn, tìm phim Harry Potter", "harry potter"],
+  ]) {
+    const plan = searchPlan(message, {}, undefined, genres);
+    eq(plan?.conversational, undefined);
+    if (query) {
+      eq(plan?.intent, "SEARCH");
+      eq(plan?.query, query);
+    } else eq(plan, null);
+  }
+  eq(
+    searchPlan("Xin chào, chỉ lấy phim đang xem được", {}, previous, genres)!
+      .query,
+    previous.query,
+  );
+  eq(
+    searchPlan("Xin chào, chỉ lấy phim đang xem được", {}, previous, genres)!
+      .filters.playableOnly,
+    true,
+  );
   eq(editDistance("hitpgi", "hitpig"), 1);
   eq(
     lexicalMatches([{ id, localized_title: "Hitpig!" }], "hitpgi")[0]?.item.id,

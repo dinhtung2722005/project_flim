@@ -106,3 +106,20 @@ test:assistant cần cấu hình database kiểm thử; có thể bật PJ_FLIM_
 [Báo cáo kiểm thử](../testing/assistant-search-v2-2026-12-03.md) phân biệt fixtures, embedding/Qwen thật và website local. Benchmark 200 biến thể là dữ liệu thử có nhãn, không phải 200 cuộc trò chuyện người dùng. Notebook chỉ được đóng gói/source-check trong lượt này.
 
 Chưa triển khai cá nhân hóa riêng tư, search web, tổng hợp body review bằng AI, neural reranker, ANN/index bền, tự học feedback, load/HA hoặc production.
+
+## Lời chào và câu xã giao — sửa lỗi 03/12/2026
+Trước đây “hi” đi vào tìm phim; khi có bộ lọc kế thừa, planner coi mọi câu là SEARCH. Hiện conversationTopic trong packages/assistant/src/conversation.ts nhận diện toàn bộ câu chào/cảm ơn/tạm biệt/hỏi khả năng bằng mẫu giới hạn. conversationPlan chạy trước searchPlan và độc lập ASSISTANT_FAST_PATH. Kết quả đi qua queue/lease/search_help/proof/complete như cũ, engine CATALOG, không cần Qwen hoặc E5 cho lời chào.
+
+Các HELP article chat-greeting/chat-thanks/chat-goodbye/chat-capabilities có nội dung do server định nghĩa; truy vấn chat-* chỉ lấy đúng article, không ghép hướng dẫn khác. HELP thông thường không xếp hạng những article xã giao này. Giao diện dùng Phản hồi nhanh, không hiện bộ lọc/UP-DOWN trên lượt xã giao. Nguồn HELP vẫn được xác minh.
+
+Parent xã giao giữ searchState và candidateTitleIds đã do server xác thực; không dùng HELP selection rỗng để xóa danh sách phim. Lượt tiếp theo kiểm lại owner, hết hạn, giới hạn độ sâu và tình trạng công khai của toàn bộ ứng viên; phim ẩn không làm đổi số thứ tự hoặc trở thành lựa chọn hợp lệ.
+
+Ví dụ thử:
+- hi / Xin chào bạn! → lời chào.
+- Bạn có thể làm gì? → giới thiệu phạm vi hỗ trợ.
+- Tìm phim Sunshine → hi → cảm ơn → Nội dung phim thứ hai: giữ đúng thứ tự.
+- Sau lời chào, Chỉ lấy phim đang xem được giữ query/bộ lọc tìm trước đó.
+- Hi, tìm phim Hitpig: parser bỏ lời chào trước yêu cầu tìm rõ.
+- Tìm phim Hello / Tìm phim "Hi": vẫn tìm tên phim.
+
+Đây là router xã giao có giới hạn, không phải huấn luyện lại model hoặc bảo đảm hiểu mọi cách diễn đạt. Câu chưa khớp tiếp tục theo luồng tìm kiếm/model hiện có. Không đổi Python/notebook, database migration, hợp đồng API hoặc quyền.

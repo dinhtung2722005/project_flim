@@ -332,12 +332,15 @@ export class AssistantCatalogService {
   help(q: string) {
     const tokens = terms(q);
     const phrase = normalized(q);
-    const ranked = HELP_ARTICLES.map((a) => ({
-      a,
-      score:
-        tokens.reduce((n, t) => n + (a.keywords.includes(t) ? 1 : 0), 0) +
-        (phrase.includes(a.id) ? 1 : 0),
-    }))
+    const ranked = HELP_ARTICLES.filter((a) =>
+      q.startsWith("chat-") ? a.id === q : !a.id.startsWith("chat-"),
+    )
+      .map((a) => ({
+        a,
+        score:
+          tokens.reduce((n, t) => n + (a.keywords.includes(t) ? 1 : 0), 0) +
+          (q === a.id ? 100 : phrase.includes(a.id) ? 1 : 0),
+      }))
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
@@ -578,7 +581,12 @@ export class AssistantCatalogService {
     }
     if (help.length)
       answer = help
-        .map((x) => x.fields.heading + ": " + x.fields.text)
+        .map(
+          (x) =>
+            x.fields.heading +
+            (x.entityId.startsWith("chat-") ? " " : ": ") +
+            x.fields.text,
+        )
         .join("\n\n");
     if (episodes.length)
       answer =

@@ -32,6 +32,7 @@ import {
 } from "../dto/assistant.dto";
 import {
   searchPlan,
+  conversationPlan,
   FastPlan,
   SearchState,
 } from "../../../../packages/assistant/src/intent";
@@ -144,15 +145,17 @@ export class AssistantService {
         if (!parent) fail("RESOURCE_NOT_FOUND");
         previous = parent.options?.searchState;
         candidateIds = [
-          ...new Set<string>(parent.selection?.titleIds ?? []),
+          ...new Set<string>(
+            parent.options?.fastPlan?.conversational
+              ? (parent.options?.candidateTitleIds ?? [])
+              : (parent.selection?.titleIds ?? []),
+          ),
         ].slice(0, 5);
         depth = parent.context_depth + 1;
         if (depth > 4) fail("AGENT_CONTEXT_CHANGED");
         if (dto.filters === undefined)
           options.filters = { ...(parent.options?.filters ?? {}) };
-        const candidates = [
-          ...new Set<string>(parent.selection?.titleIds ?? []),
-        ].slice(0, 5);
+        const candidates = candidateIds;
         if (!dto.contextTitleId && candidates.length > 0) {
           for (const id of candidates)
             if (!(await this.catalog.title(id, true, tx)))
@@ -162,23 +165,27 @@ export class AssistantService {
 
         context =
           context ??
-          (parent.selection?.titleIds?.length === 1
-            ? parent.selection.titleIds[0]
+          (candidates.length === 1
+            ? candidates[0]
             : candidates.length > 1
               ? null
               : parent.context_title_id);
       }
       if (context && !(await this.catalog.title(context, true, tx)))
         fail("RESOURCE_NOT_FOUND");
-      if (assistantConfiguration().fast) {
-        const plan = searchPlan(
-          dto.message,
-          options.filters,
-          previous,
-          (await this.catalog.genres()) as any[],
-          context,
-          candidateIds,
-        );
+      // Greetings must not become movie searches, even with the fast path disabled.
+      const social = conversationPlan(dto.message, options.filters);
+      if (social || assistantConfiguration().fast) {
+        const plan =
+          social ??
+          searchPlan(
+            dto.message,
+            options.filters,
+            previous,
+            (await this.catalog.genres()) as any[],
+            context,
+            candidateIds,
+          );
         if (plan) {
           options.fastPlan = plan;
           options.executionMode = "CATALOG";

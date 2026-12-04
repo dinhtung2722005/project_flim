@@ -75,3 +75,15 @@ Notebook SHA-256: b4eea11eca61aca50b1067394ca34bba2be117e64108c8a57a5aaf16d35384
 Chưa có ANN/vector index bền/indexing worker; hiện scan tập công khai và cache exact scoring. Chưa có cá nhân hóa riêng tư, search web, tự học feedback, tổng hợp body review bằng AI, neural reranker, real-user quality/load/HA/production acceptance. Không dùng các phép thử này để chuyển toàn bộ AG/REC/EXT thành DONE.
 
 [Runbook và thuật toán](../api/assistant-search-v2.md).
+
+## Regression lời chào — bổ sung 03/12/2026
+Người dùng gửi ảnh “hi” nhận EMPTY/Chưa tìm thấy phim. Đã sửa phân loại trước bộ lọc, thêm HELP evidence riêng, giữ ngữ cảnh qua lượt xã giao và điều chỉnh UI.
+
+- Logic TypeScript: 177 checks đạt; lời chào Việt/Anh có/không bộ lọc và ngữ cảnh, cảm ơn/tạm biệt/khả năng, câu ghép chào+tìm, tên Hello và tên Hi trong ngoặc kép.
+- Backend/E2E cuối: 733 checks đạt, gồm 240 search-v2/50 E2E qua Chrome, RabbitMQ quorum queue và Python CATALOG thật trên database fixture dùng một lần; 59 bảng. Provider trong integration vẫn fixture, không phải Qwen inference.
+- Kiểm riêng xã giao khi ASSISTANT_FAST_PATH=true và false với cấu hình OLLAMA: claim/complete engine CATALOG, chỉ một bước search_help, đúng một nguồn HELP, không search_catalog và không trả “Chưa tìm thấy”.
+- Query/bộ lọc/thứ tự hai phim được giữ qua hi và cảm ơn. Chọn phim bị ẩn sau lượt chào bị chặn AGENT_CONTEXT_CHANGED; khác owner bị404.
+- Chrome trên website/database local hiện tại: 7/7 lượt SUCCEEDED. Hi với bộ lọc năm1901 vẫn chào đúng; hỏi khả năng; browse → Xin chào → phim thứ hai đúng Harry Potter → refine playableOnly → cảm ơn. Nhãn Phản hồi nhanh, ẩn feedback/chip lọc ở lời chào. 0 pageerror,390px không tràn ngang,logout204.
+- Build API/web TypeScript/Vite đạt. API được khởi động lại với mã mới. Không đổi Python hoặc notebook và không dùng kết quả này làm nghiệm thu Colab/Qwen/production.
+
+Artifacts riêng tư: .local/assistant/greetings/browser.json, greeting-desktop.png, conversation-mobile.png; .local/assistant/tests/backend-result.json. Các con số ở phần đầu tài liệu ghi lần nghiệm thu search-v2 trước bản sửa này.
