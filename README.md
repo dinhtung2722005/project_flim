@@ -2,7 +2,7 @@
 
 Nền tảng web xem phim theo yêu cầu, gồm giao diện người xem, trang quản trị, phát video HLS và chatbot tra cứu dữ liệu phim.
 
-**Cập nhật: 03/12/2026.** Backend Node.js/NestJS, frontend React/Vite, PostgreSQL, Cloudinary và RabbitMQ. Website đã chạy thử local; các phần thử nghiệm Colab và triển khai production có tiêu chí nghiệm thu riêng.
+**Cập nhật: 04/12/2026.** Backend Node.js/NestJS, frontend React/Vite, PostgreSQL, Cloudinary và RabbitMQ. Website đã chạy thử local; các phần thử nghiệm Colab và triển khai production có tiêu chí nghiệm thu riêng.
 
 - Repository: [dinhtung2722005/project_flim](https://github.com/dinhtung2722005/project_flim)
 - Website local: http://localhost:3000
@@ -18,7 +18,7 @@ Nền tảng web xem phim theo yêu cầu, gồm giao diện người xem, trang
 3. [Cấu trúc dự án](#cấu-trúc-dự-án)
 4. [Cài đặt lần đầu](#cài-đặt-lần-đầu)
 5. [Chạy dự án](#chạy-dự-án)
-6. [Chatbot local và Google Colab](#chatbot-local-và-google-colab)
+6. [Chatbot local và Google Colab](#chatbot-local-và-google-colab) · [Kiến trúc chatbot](#kiến-trúc-tổng-thể-chatbot) · [RAG](#kiến-trúc-rag-của-chatbot)
 7. [Thiết kế database và API](#thiết-kế-database-và-api)
 8. [Kiểm thử](#kiểm-thử)
 9. [Khắc phục lỗi](#khắc-phục-lỗi)
@@ -271,6 +271,160 @@ npm.cmd run assistant:start:local
 - Giới hạn local: 4 model calls, 6 tools, 120 giây/run, tối đa 5 lượt ngữ cảnh; có rate limit và ownership. Không phải dịch vụ AI production nhiều người dùng.
 
 Nếu chỉ cần catalog/FAQ, chạy cấu hình CATALOG theo [runbook](docs/api/assistant-local-model.md); không bắt buộc tải Qwen/E5. Các lựa chọn fast/semantic đặt trong `.env.assistant.local`, cần restart sau khi thay đổi.
+
+### Kiến trúc tổng thể chatbot
+
+Chatbot website là một hệ thống xử lý bất đồng bộ: **React → Node.js/NestJS → PostgreSQL/outbox → RabbitMQ → assistant worker → CATALOG hoặc Python/Qwen → kiểm chứng → React**. Phần RAG bên dưới đảm nhiệm truy xuất kiến thức trong hệ thống này.
+
+#### Thành phần và trách nhiệm
+
+| Thành phần | Vai trò | Source |
+| --- | --- | --- |
+| React | Nhập câu hỏi/bộ lọc, giữ lượt hiển thị, polling, hủy yêu cầu và gửi feedback | [Assistant.tsx](apps/web/src/pages/Assistant.tsx) |
+| Controller và DTO | REST API, validation, xác thực phiên và ánh xạ request | [assistant.controller.ts](apps/api/src/controllers/assistant.controller.ts), [assistant.dto.ts](apps/api/src/dto/assistant.dto.ts) |
+| AssistantService | Owner/idempotency/quota, ngữ cảnh, run/steps, lease và kiểm kết quả | [assistant.service.ts](apps/api/src/services/assistant.service.ts) |
+| PostgreSQL và outbox | Lưu bền run/steps/feedback; tạo run và sự kiện trong cùng transaction | [schema.prisma](packages/database/prisma/schema.prisma) |
+| RabbitMQ và worker | Chuyển tác vụ, claim, heartbeat, chọn nhánh và ghi nhận kết quả qua API nội bộ | [broker.ts](packages/assistant/src/broker.ts), [main.ts](apps/assistant-worker/src/main.ts) |
+| Python/LangChain và Ollama | Chạy agent gọi tools; inference bằng Qwen2.5:7b local | [website_server.py](apps/agent/pjflim_agent/website_server.py), [website_agent.py](apps/agent/pjflim_agent/website_agent.py) |
+| Tool gateway và E5 | Truy xuất catalog/FAQ/điểm/review; tìm từ khóa, fuzzy và ngữ nghĩa | [assistant-catalog.service.ts](apps/api/src/services/assistant-catalog.service.ts), [website_semantic.py](apps/agent/pjflim_agent/website_semantic.py) |
+
+#### Trình tự xử lý một lượt hỏi
+
+```mermaid
+sequenceDiagram
+  actor User as Người dùng
+  participant UI as React
+  participant API as Node.js API
+  participant DB as PostgreSQL
+  participant MQ as RabbitMQ
+  participant W as Assistant worker
+  participant Agent as Python / Qwen
+  User->>UI: Gửi câu hỏi
+  UI->>API: POST /assistant/runs + Idempotency-Key
+  API->>DB: Transaction: run QUEUED và outbox
+  API-->>UI: 202 Accepted + run ID + Location
+  API->>MQ: Outbox dispatcher publish và nhận confirm
+  MQ->>W: Nhận tác vụ theo run ID
+  W->>API: Claim run, nhận capability/lease
+  API->>DB: Ghi RUNNING
+  alt Nhánh CATALOG
+    W->>API: fast-results: tra cứu và kiểm chứng
+  else Nhánh OLLAMA
+    W->>Agent: POST /process: run và capability
+    loop Tools trong ngân sách cho phép
+      Agent->>API: Gọi tool đọc dữ liệu qua gateway
+      API-->>Agent: Facts và evidence hợp lệ
+    end
+    Agent-->>W: Lựa chọn ID/evidence theo schema
+    W->>API: Gửi kết quả để kiểm chứng
+  end
+  API->>DB: Ghi trạng thái và kết quả hợp lệ
+  loop Đến khi có trạng thái kết thúc
+    UI->>API: GET /assistant/runs/:id
+    API-->>UI: Trạng thái hoặc câu trả lời đã kiểm lại nguồn
+  end
+  UI-->>User: Câu trả lời, thẻ phim và nguồn
+```
+
+Worker gia hạn lease bằng heartbeat trong lúc xử lý; capability gắn với run/generation/lease. Worker cũ không được ghi đè kết quả sau khi lease đổi hoặc lượt hỏi bị hủy. RabbitMQ chỉ mang định danh sự kiện/run, không chứa video hoặc credential. Nhánh model được xếp tuần tự trong worker local và Python giới hạn một lượt xử lý; chưa phải kiến trúc inference HA hoặc nhiều GPU.
+
+#### Hai nhánh trả lời và ngữ cảnh
+
+- **CATALOG:** nhận diện lời chào, hướng dẫn và các truy vấn rõ; dùng cùng gateway và quy tắc kiểm chứng, không gọi Qwen. UI hiển thị đúng nhãn tra cứu/phản hồi nhanh.
+- **OLLAMA:** Python dùng LangChain nối Qwen với tools chỉ đọc. Model chọn hành động và kết quả có cấu trúc; Node.js dựng câu trả lời từ dữ liệu đã xác minh. Lỗi model không được chuyển nhánh âm thầm rồi báo là Qwen đã trả lời.
+- **Ngữ cảnh:** `parentRunId` nối tối đa 5 lượt; bộ lọc, danh sách phim và thứ tự do server quản lý. Câu “phim thứ hai” dùng ID của danh sách trước; câu xã giao giữ trạng thái tìm phim. Đây là ngữ cảnh hữu hạn, chưa phải bộ nhớ dài hạn hoặc cá nhân hóa từ lịch sử xem.
+- **Phản hồi người dùng:** lưu UP/DOWN và lý do có cấu trúc; chưa dùng để tự huấn luyện lại model.
+
+#### Hợp đồng API và trạng thái
+
+Các đường dẫn sau có prefix `/api/v1`, yêu cầu phiên đăng nhập; run/history/feedback kiểm owner và trả `Cache-Control: private, no-store`.
+
+| Method | Đường dẫn | Mục đích |
+| --- | --- | --- |
+| GET | /assistant/capabilities | Khả năng và cấu hình engine |
+| POST | /assistant/runs | Tạo lượt hỏi; trả 202, bắt buộc Idempotency-Key |
+| GET | /assistant/runs | Lịch sử của tài khoản hiện tại |
+| GET | /assistant/runs/:id | Poll trạng thái và kết quả |
+| DELETE | /assistant/runs/:id | Hủy lượt đang chờ/chạy; không phải xóa lịch sử |
+| PUT | /assistant/runs/:id/feedback | Lưu/cập nhật đánh giá câu trả lời |
+
+Trạng thái: `QUEUED → RUNNING → SUCCEEDED / FAILED / CANCELLED / TIMED_OUT`; lượt đang chờ cũng có thể bị hủy hoặc hết hạn. Lỗi xử lý được trả trong trạng thái run bằng mã an toàn; không giữ request POST mở suốt thời gian inference. Giới hạn hiện hành: 10 lượt mới/phút và 2 lượt active/owner; tối đa 4 model calls, 6 tools và 120 giây xử lý/run. Hủy được kiểm ở các boundary và chặn ghi kết quả cũ, không cam kết dừng ngay inference đang chạy trong Ollama.
+
+#### Ranh giới bảo mật và triển khai local
+
+Browser chỉ gọi Node.js API. Python/worker không có kết nối PostgreSQL riêng; các thao tác đọc/ghi đi qua gateway kiểm quyền và capability. Python không nhận JWT của browser hoặc credential database; công cụ không cho phép SQL, shell hoặc thao tác quản trị tùy ý.
+
+Dịch vụ Python private dùng loopback 8010, E5 CPU dùng 8011; Ollama ở Docker network riêng và không publish cổng 11434. PostgreSQL giữ trạng thái bền; cache semantic/điểm có phạm vi và giới hạn riêng, chưa dùng Redis phân tán. Colab chạy notebook/snapshot độc lập, không phải endpoint phục vụ website.
+
+Xem [hợp đồng assistant](docs/api/assistant.md), [hội thoại](docs/api/assistant-conversation.md), [search v2](docs/api/assistant-search-v2.md) và [vận hành Qwen local](docs/api/assistant-local-model.md). Các chi tiết mới về E5/fast path nằm trong runbook search v2; một số mô tả baseline trong tài liệu assistant ghi lại mốc triển khai trước đó.
+
+### Kiến trúc RAG của chatbot
+
+Chatbot dùng **RAG (Retrieval-Augmented Generation)** trên dữ liệu phim có cấu trúc, kết hợp agent gọi công cụ chỉ đọc. Backend truy xuất dữ liệu hiện hành làm bằng chứng; Qwen lựa chọn kết quả qua schema; Node.js kiểm chứng rồi dựng câu trả lời. Những câu đơn giản đi qua nhánh CATALOG và không cần gọi model.
+
+```mermaid
+flowchart TD
+  UI[React: câu hỏi và ngữ cảnh] --> API[Node.js: xác thực và tạo run]
+  API --> Runs[(PostgreSQL: assistant runs và outbox)]
+  Runs --> Dispatcher[Outbox dispatcher]
+  Dispatcher --> Queue[RabbitMQ]
+  Queue --> Worker[Assistant worker: claim và lease]
+  Worker --> Fast[CATALOG: xử lý nhanh]
+  Worker --> Agent[Python và LangChain]
+  Agent <--> Model[Ollama: Qwen2.5 7B]
+  Fast --> Tools[Node.js Tool Gateway]
+  Agent <-->|Gọi tool và nhận bằng chứng| Tools
+  Tools --> Retrieve[Lọc eligibility và truy xuất]
+  Retrieve --> Catalog[(PostgreSQL: catalog và cache review)]
+  Retrieve --> Ratings[RatingsService: OMDb và cache điểm]
+  Retrieve --> Help[FAQ và hướng dẫn]
+  Retrieve <-->|Metadata công khai| E5[E5 CPU: xếp hạng ngữ nghĩa]
+  Fast --> Validate[Node.js: kiểm chứng và dựng trả lời]
+  Agent --> Validate
+  Validate --> Runs
+  UI -->|Polling trạng thái và kết quả| API
+```
+
+#### Nguồn kiến thức và embedding
+
+- **Catalog PostgreSQL:** tên phim, tên khác, tóm tắt, thể loại, năm, đoàn phim và tập công khai. Metadata đã xuất bản có thể được tìm thấy khi chưa có video; điều kiện phát video được kiểm riêng.
+- **Điểm và review:** IMDb/Metascore qua OMDb; metadata review từ cache TMDB. Thiếu cấu hình, mapping hoặc dữ liệu thì trả trạng thái thiếu, không suy đoán điểm.
+- **FAQ:** nội dung hướng dẫn do hệ thống quản lý, được trả qua công cụ tìm trợ giúp.
+- **Embedding:** `intfloat/multilingual-e5-small`, vector 384 chiều, chạy CPU; dùng tiền tố `query:` cho câu hỏi và `passage:` cho metadata, chuẩn hóa vector rồi tính cosine similarity.
+
+Website hiện tạo embedding theo nhu cầu và cache theo nội dung/phiên bản model, tính điểm trực tiếp trên tập phim đủ điều kiện. Chưa có vector database, ANN index bền hoặc indexing worker. FAISS của notebook Colab phục vụ snapshot thử nghiệm riêng.
+
+#### Luồng truy xuất và trả lời
+
+1. **Nhận câu hỏi:** React gọi `POST /api/v1/assistant/runs`. Node.js kiểm đầu vào, owner, idempotency và giới hạn truy cập; lưu run cùng outbox trong một transaction.
+2. **Khôi phục ngữ cảnh:** backend lấy bộ lọc và danh sách ID do server lưu từ lượt trước, xác định tham chiếu như “phim thứ hai”. Phim không còn công khai phải được kiểm lại; client không tự cấp bằng chứng đáng tin cậy.
+3. **Chọn nhánh:** lời chào, FAQ hoặc truy vấn nhận diện rõ dùng CATALOG. Nhánh OLLAMA chuyển câu hỏi qua worker sang Python/Qwen; model chỉ sử dụng các công cụ được cho phép.
+4. **Truy xuất:** áp dụng bộ lọc và điều kiện hiển thị; tìm từ khóa/tên khác, fuzzy cho lỗi gõ. Khi bật semantic và truy vấn phù hợp, E5 bổ sung kết quả theo ý nghĩa. Truy vấn đã khớp tên rõ hoặc quá ngắn có thể bỏ qua E5.
+5. **Hợp nhất thứ hạng:** RRF cộng `1 / (60 + thứ_hạng)` từ danh sách lexical và semantic; semantic hiện cần cosine >= 0,78. Khớp tên chính xác được ưu tiên. Không dùng điểm tương đồng này như điểm chất lượng phim hoặc độ tin cậy đã hiệu chuẩn.
+6. **Bổ sung bằng chứng:** tools lấy chi tiết, tập công khai, điểm số/thông tin review hoặc FAQ. Qwen chọn ID và bằng chứng đã quan sát qua `finish_answer`/schema JSON; không truy cập SQL, shell hoặc web tùy ý.
+7. **Kiểm chứng và hiển thị:** Node.js kiểm ID, nguồn, phiên bản dữ liệu, quyền hiển thị và bộ lọc trước khi dựng câu trả lời/thẻ phim. React polling `GET /api/v1/assistant/runs/{id}`; hiện chưa stream token bằng SSE.
+
+Ví dụ “Tìm phim khoa học viễn tưởng sau năm 2020” dùng bộ lọc năm/thể loại và truy xuất catalog. Sau khi người dùng chọn một phim rồi hỏi “Điểm IMDb phim này?”, hệ thống giữ tham chiếu và gọi `get_title_feedback` để trả điểm có nguồn. Đây là tra cứu hai bước, chưa phải bộ xếp hạng toàn catalog theo điểm IMDb.
+
+#### Công cụ và vị trí triển khai
+
+| Thành phần | Công cụ hoặc trách nhiệm | Source |
+| --- | --- | --- |
+| API điều phối | Run, ngữ cảnh, quota, lease và kiểm kết quả | [assistant.service.ts](apps/api/src/services/assistant.service.ts) |
+| Gateway dữ liệu | `search_catalog`, `get_title_details`, `get_published_episodes`, `get_title_feedback`, `search_help` | [assistant-catalog.service.ts](apps/api/src/services/assistant-catalog.service.ts) |
+| Hybrid retrieval | Chuẩn hóa, lexical/fuzzy và RRF | [search.ts](packages/assistant/src/search.ts) |
+| Semantic client | Gọi dịch vụ private và cache ranking | [semantic.ts](packages/assistant/src/semantic.ts) |
+| E5 ranker | Embedding, cache vector và cosine | [website_semantic.py](apps/agent/pjflim_agent/website_semantic.py) |
+| Agent Qwen | LangChain tool calling và lựa chọn có cấu trúc | [website_agent.py](apps/agent/pjflim_agent/website_agent.py) |
+| Queue worker | Claim, heartbeat, chọn engine và gửi kết quả | [main.ts](apps/assistant-worker/src/main.ts) |
+
+#### Giới hạn và nguyên tắc grounding
+
+- Model chỉ đọc dữ liệu qua gateway; không nhận tài khoản, mật khẩu, lịch sử riêng tư hoặc URL phát video. Node.js dựng câu trả lời từ facts đã kiểm, không trả thẳng văn bản tự do của model.
+- Tool review chỉ cung cấp metadata, không gửi body bài review bên thứ ba vào model hoặc embedding. Đoạn trích hiển thị trên UI theo chính sách riêng không đồng nghĩa quyền tóm tắt/dịch bằng LLM.
+- Lỗi semantic có thể chuyển sang lexical/fuzzy với thông báo phù hợp; lỗi Qwen không được che bằng kết quả CATALOG mang nhãn OLLAMA.
+- Gợi ý “phim tương tự” hiện dùng độ giống metadata; chưa phải cá nhân hóa chatbot theo lịch sử riêng tư. Feedback người dùng được lưu, chưa tự huấn luyện lại model.
+- Chưa có search web tự do trong chatbot website. Colab là môi trường thử nghiệm độc lập; mô tả kiến trúc này không thay thế nghiệm thu chất lượng RAG hoặc tải production.
 
 ### Google Colab: thử nghiệm độc lập
 
