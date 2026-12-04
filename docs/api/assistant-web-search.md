@@ -41,7 +41,7 @@ run + outbox -> RabbitMQ -> worker -> CATALOG hoặc Python/Qwen
  -> lưu selection + options.webResult -> polling trả nội dung đã kiểm
 ~~~
 
-Nhánh ngoài do Node.js điều phối sau khi model/tra cứu nội bộ hoàn tất. Không đưa đoạn Wikipedia vào prompt Qwen hoặc cho Qwen tự chọn URL. Backend dựng câu trả lời có nguồn. Nhiều mục trùng tên hỏi rõ thay vì ghép nguồn.
+Nhánh ngoài do Node.js điều phối sau khi model/tra cứu nội bộ hoàn tất. Không đưa đoạn Wikipedia vào prompt Qwen hoặc cho Qwen tự chọn URL. Backend dựng câu trả lời có nguồn; nếu cấu hình Gemini, metadata/intro giới hạn được chuyển như dữ liệu không tin cậy để diễn đạt. Nhiều mục trùng tên vẫn hỏi rõ thay vì ghép nguồn. Xem [Gemini](assistant-gemini.md).
 
 Không thêm tool/queue/table hoặc quyền database mới. Snapshot web nằm trong JSON options của run, theo retention 7 ngày đang có; hết hạn hiển thị thì polling ẩn nội dung và yêu cầu hỏi mới. Mỗi lần GET chỉ đọc snapshot, không gọi lại Wikipedia.
 

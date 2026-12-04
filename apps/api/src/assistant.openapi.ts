@@ -168,7 +168,7 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       answerUsed: {
         type: "boolean",
         description:
-          "Answer quotes this single source with citation [1]; external text is not executed or sent as model instructions.",
+          "Answer uses this source with citation [1]; bounded public source data may be passed to Gemini as untrusted context when configured.",
       },
       results: array(ref("AssistantWebReference")),
     },
@@ -182,6 +182,18 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       "results",
     ],
   );
+  schemas.AssistantGeneration = obj(
+    {
+      provider: { ...str, enum: ["GEMINI", "TEMPLATE"] },
+      status: { ...str, enum: ["GENERATED", "FALLBACK"] },
+      reason: str,
+      model: str,
+      references: array(
+        obj({ id: str, label: str, url: str }, ["id", "label", "url"]),
+      ),
+    },
+    ["provider", "status"],
+  );
   schemas.AssistantResult = obj(
     {
       kind: { ...str, enum: ["FOUND", "EMPTY", "HELP", "NEEDS_INPUT"] },
@@ -189,6 +201,7 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       cards: array(ref("AssistantCard")),
       feedback: array(ref("AssistantFeedback")),
       webSearch: ref("AssistantWebSearch"),
+      generation: ref("AssistantGeneration"),
       episodes: array(ref("AssistantEpisode")),
       sources: array(ref("AssistantSource")),
       warnings: array(str),
@@ -268,6 +281,7 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       semanticSearch: { type: "boolean" },
       webSearch: { type: "boolean" },
       webSearchProvider: { ...str, enum: ["WIKIPEDIA"] },
+      answerGenerator: { ...str, enum: ["GEMINI", "TEMPLATE"] },
     },
     ["enabled", "engine", "scope", "retentionDays", "maxContextTurns"],
   );

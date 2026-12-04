@@ -361,6 +361,8 @@ export function AssistantPage() {
           Trợ lý đọc thông tin phim công khai, điểm OMDb và review TMDB đã lưu.
           Nội dung hỏi được lưu tối đa 7 ngày; tránh gửi mật khẩu hay thông tin
           nhạy cảm.
+          {capabilities?.answerGenerator === "GEMINI" &&
+            " Gemini diễn đạt câu trả lời từ dữ liệu phim công khai; câu hỏi và lịch sử chat không gửi sang Gemini."}
         </span>
       </div>
       <details className="assistant-filter-panel">
@@ -630,11 +632,16 @@ export function AssistantPage() {
               {t.run?.result && (
                 <>
                   <small className="assistant-engine">
-                    {isConversation(t.run.result)
-                      ? "Phản hồi nhanh"
-                      : t.run.engine === "CATALOG"
-                        ? "Tra cứu nhanh"
-                        : "Qwen"}
+                    {t.run.result.generation?.provider === "GEMINI"
+                      ? "Gemini · " +
+                        (t.run.engine === "CATALOG"
+                          ? "Tra cứu nhanh"
+                          : "Qwen truy xuất")
+                      : isConversation(t.run.result)
+                        ? "Phản hồi nhanh"
+                        : t.run.engine === "CATALOG"
+                          ? "Tra cứu nhanh"
+                          : "Qwen"}
                     {Number.isFinite(t.run.totalDurationMs ?? t.run.durationMs)
                       ? " · " +
                         (
@@ -657,6 +664,31 @@ export function AssistantPage() {
                     ),
                   )}
                   <p className="assistant-answer-text">{t.run.result.answer}</p>
+                  {t.run.result.generation?.provider === "GEMINI" && (
+                    <small className="muted">
+                      Câu trả lời do Gemini diễn đạt từ nguồn đã truy xuất.
+                      {t.run.result.generation.references
+                        ?.filter((r: Row) => r.id.startsWith("C"))
+                        .map((r: Row) => (
+                          <span key={r.id}>
+                            {" "}
+                            ·{" "}
+                            <Link to={safeLink(r.url)}>
+                              [Kho {r.id.slice(1)}] {r.label}
+                            </Link>
+                          </span>
+                        ))}
+                    </small>
+                  )}
+                  {t.run.result.generation?.status === "FALLBACK" &&
+                    !["NO_SAFE_CONTEXT", "DISABLED"].includes(
+                      t.run.result.generation.reason,
+                    ) && (
+                      <p className="muted">
+                        Gemini chưa khả dụng cho lượt này; đang hiển thị kết quả
+                        tra cứu có nguồn.
+                      </p>
+                    )}
                   {t.run.result.webSearch && (
                     <AssistantWebResults web={t.run.result.webSearch} />
                   )}

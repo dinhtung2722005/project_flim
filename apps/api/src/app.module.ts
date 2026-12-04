@@ -27,6 +27,7 @@ import {
   AssistantInternalController,
 } from "./controllers/assistant.controller";
 import { AssistantService } from "./services/assistant.service";
+import { AssistantGenerationService } from "./services/assistant-generation.service";
 import { AssistantWebService } from "./services/assistant-web.service";
 import { AssistantCatalogService } from "./services/assistant-catalog.service";
 import { AssistantDispatcher } from "./services/assistant-dispatcher.service";
@@ -107,6 +108,7 @@ import {
     ReviewsService,
     AssistantService,
     AssistantWebService,
+    AssistantGenerationService,
     AssistantCatalogService,
     AssistantDispatcher,
     RecommendationsService,

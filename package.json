@@ -72,7 +72,10 @@
     "assistant:semantic:setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantSemantic.ps1 -Install",
     "benchmark:assistant:search": "ts-node --project apps/api/tsconfig.json scripts/assistant-search-benchmark.ts",
     "test:assistant:search": "ts-node --project apps/api/tsconfig.json tests/assistant-search-logic.test.ts",
-    "test:assistant:web": "ts-node --project apps/api/tsconfig.json tests/assistant-web-search.test.ts"
+    "test:assistant:web": "ts-node --project apps/api/tsconfig.json tests/assistant-web-search.test.ts",
+    "test:assistant:gemini": "ts-node --project apps/api/tsconfig.json tests/assistant-gemini.test.ts",
+    "assistant:gemini:smoke": "ts-node --project apps/api/tsconfig.json scripts/assistant-gemini-smoke.ts",
+    "assistant:rag:configure": "npm run assistant:configure -- --ollama-rag"
   },
   "engines": {
     "node": ">=22.12"

@@ -23,6 +23,7 @@ import {
 import { checkViewer } from "../viewer-common";
 import { assistantConfiguration } from "../assistant.config";
 import { AssistantCatalogService } from "./assistant-catalog.service";
+import { AssistantGenerationService } from "./assistant-generation.service";
 import { AssistantWebService } from "./assistant-web.service";
 import { normalized } from "../../../../packages/assistant/src/search";
 import {
@@ -49,6 +50,7 @@ export class AssistantService {
     private readonly db: Database,
     private readonly catalog: AssistantCatalogService,
     private readonly web: AssistantWebService,
+    private readonly generation: AssistantGenerationService,
   ) {}
   capabilities() {
     const c = assistantConfiguration();
@@ -62,6 +64,7 @@ export class AssistantService {
       semanticSearch: c.semantic,
       webSearch: c.web,
       webSearchProvider: "WIKIPEDIA",
+      answerGenerator: c.gemini ? "GEMINI" : "TEMPLATE",
     };
   }
   private enabled() {
@@ -361,6 +364,7 @@ export class AssistantService {
       result.answer = r.options.fastPlan.clarification;
     if (result) {
       result = this.web.attach(result, r.options);
+      result = this.generation.attach(result, r.options, r.message);
     }
     await checkViewer(this.db, actor);
     return {
@@ -663,6 +667,15 @@ export class AssistantService {
       prepared.r.message,
       prepared.hasCatalogCandidates,
     );
+    const generatedOptions = {
+      ...prepared.r.options,
+      ...(webResult ? { webResult } : {}),
+    };
+    const generationResult = await this.generation.generate(
+      this.web.attach(prepared.rendered, generatedOptions),
+      generatedOptions,
+      prepared.r.message,
+    );
     return this.db.$transaction(
       async (tx) => {
         const { r } = await this.validateCompletion(tx, id, token, dto);
@@ -676,6 +689,7 @@ export class AssistantService {
             JSON.stringify({
               ...r.options,
               ...(webResult ? { webResult } : {}),
+              ...(generationResult ? { generationResult } : {}),
             }),
           ],
         );

@@ -36153,7 +36153,7 @@
           },
           "answerUsed": {
             "type": "boolean",
-            "description": "Answer quotes this single source with citation [1]; external text is not executed or sent as model instructions."
+            "description": "Answer uses this source with citation [1]; bounded public source data may be passed to Gemini as untrusted context when configured."
           },
           "results": {
             "type": "array",
@@ -36170,6 +36170,57 @@
           "expiresAt",
           "textHidden",
           "results"
+        ]
+      },
+      "AssistantGeneration": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "GEMINI",
+              "TEMPLATE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "GENERATED",
+              "FALLBACK"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "url"
+              ]
+            }
+          }
+        },
+        "required": [
+          "provider",
+          "status"
         ]
       },
       "AssistantResult": {
@@ -36201,6 +36252,9 @@
           },
           "webSearch": {
             "$ref": "#/components/schemas/AssistantWebSearch"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/AssistantGeneration"
           },
           "episodes": {
             "type": "array",
@@ -36411,6 +36465,13 @@
             "type": "string",
             "enum": [
               "WIKIPEDIA"
+            ]
+          },
+          "answerGenerator": {
+            "type": "string",
+            "enum": [
+              "GEMINI",
+              "TEMPLATE"
             ]
           }
         },

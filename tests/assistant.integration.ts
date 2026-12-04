@@ -1,3 +1,4 @@
+import { runAssistantGeminiChecks } from "./assistant-gemini.integration";
 import { runAssistantWebChecks } from "./assistant-web.integration";
 import { runAssistantSearchV2Checks } from "./assistant-search-v2.integration";
 import { runAssistantConversationChecks } from "./assistant-conversation.integration";
@@ -33,6 +34,7 @@ async function main() {
   process.env.ASSISTANT_DISPATCH_ENABLED = "false";
   process.env.ASSISTANT_ENGINE = "CATALOG";
   process.env.ASSISTANT_FAST_PATH = "false";
+  process.env.ASSISTANT_GENERATOR = "TEMPLATE";
   process.env.ASSISTANT_SEMANTIC_SEARCH = "false";
   process.env.ASSISTANT_WORKER_SECRET = randomBytes(32).toString("hex");
   process.env.ASSISTANT_SERVICE_SECRET = randomBytes(32).toString("hex");
@@ -726,6 +728,21 @@ async function main() {
       cancel,
     });
     checks += webSearch.checks;
+    const gemini = await runAssistantGeminiChecks({
+      app,
+      f,
+      fixture,
+      seed,
+      create,
+      claim,
+      tool,
+      expect,
+      api,
+      internal,
+      selection,
+      cancel,
+    });
+    checks += gemini.checks;
     const e2e =
       process.env.PJ_FLIM_TEST_ASSISTANT_E2E === "true"
         ? await runAssistantE2E({
@@ -742,6 +759,7 @@ async function main() {
       conversationChecks,
       searchV2Checks,
       webSearch,
+      gemini,
       e2e,
       database: "isolated disposable fixture",
       schemaTables: 59,

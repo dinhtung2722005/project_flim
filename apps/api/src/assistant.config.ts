@@ -35,6 +35,11 @@ export function assistantConfiguration() {
     fast: process.env.ASSISTANT_FAST_PATH === "true",
     semantic: process.env.ASSISTANT_SEMANTIC_SEARCH === "true",
     web: process.env.ASSISTANT_WEB_SEARCH !== "false",
+    gemini:
+      process.env.ASSISTANT_GENERATOR !== "TEMPLATE" &&
+      Boolean(process.env.GEMINI_API_KEY?.trim()),
+    geminiKey: process.env.GEMINI_API_KEY?.trim() ?? "",
+    geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite",
     secret,
     agentKey,
     engine: engine as "CATALOG" | "OLLAMA",

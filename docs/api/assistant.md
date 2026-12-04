@@ -4,7 +4,7 @@ Triển khai 14/11/2026 tại E:\pj-Flim. UI: http://localhost:3000/assistant (�
 
 ## Cập nhật tìm web — 04/12/2026
 
-Có fallback Wikipedia theo allowExternalSearch từng lượt, nguồn/revision/attribution và giới hạn rõ. Node.js xử lý sau tools nội bộ, không gửi text web cho model. Xem [web fallback](assistant-web-search.md) và [search v2](assistant-search-v2.md); một số mô tả baseline/prefetch/số bảng bên dưới ghi nhận mốc triển khai trước đó.
+Có fallback Wikipedia theo allowExternalSearch từng lượt, nguồn/revision/attribution và giới hạn rõ. Node.js xử lý sau tools nội bộ, không gửi text web cho Qwen; khi bật Gemini, context công khai giới hạn được dùng để diễn đạt câu trả lời. Xem [web fallback](assistant-web-search.md) và [search v2](assistant-search-v2.md); một số mô tả baseline/prefetch/số bảng bên dưới ghi nhận mốc triển khai trước đó.
 
 ## Phạm vi đang có
 
@@ -155,3 +155,7 @@ Cải tiến hội thoại 03/12/2026: [bộ lọc, chọn phim theo số thứ 
 
 
 Cập nhật 03/12/2026 — [chatbot search v2](assistant-search-v2.md): bộ lọc nâng cao, E5 CPU local, nhánh tra cứu nhanh có nhãn đúng, refinement và phản hồi owner-only. CATALOG hiện có thể dùng hybrid E5 nhưng không chạy Qwen; các mô tả chỉ keyword trước đây là baseline lịch sử.
+
+## Gemini diễn đạt câu trả lời — 04/12/2026
+
+[AssistantGenerationService](../../apps/api/src/services/assistant-generation.service.ts) gọi Gemini sau retrieval/web, trước hoàn tất run; là tùy chọn server với key riêng, tách khỏi engine CATALOG/OLLAMA. GET chỉ đối chiếu snapshot, không inference. [Cấu hình và hợp đồng](assistant-gemini.md).

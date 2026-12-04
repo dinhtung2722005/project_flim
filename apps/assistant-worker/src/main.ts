@@ -103,7 +103,7 @@ async function main() {
           data.code ?? "AGENT_WORKER_UNAVAILABLE",
           res.status,
         );
-      await post(wake.runId + "/results", data, headers);
+      await post(wake.runId + "/results", data, headers, 45000);
       log("assistant.run.completed");
     } catch (error) {
       const allowed = new Set([

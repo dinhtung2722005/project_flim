@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { parse } from "dotenv";
 async function main() {
+  const ollamaRag = process.argv.includes("--ollama-rag");
   let old: Record<string, string> = {};
   try {
     old = parse(await readFile(".env.assistant.local"));
@@ -9,7 +10,10 @@ async function main() {
   const value = {
     ASSISTANT_ENABLED: "true",
     ASSISTANT_ENGINE: "CATALOG",
+    ASSISTANT_FAST_PATH: "false",
     ASSISTANT_WEB_SEARCH: "true",
+    ASSISTANT_GENERATOR: "GEMINI",
+    GEMINI_MODEL: "gemini-3.1-flash-lite",
     ASSISTANT_WORKER_SECRET: randomBytes(32).toString("hex"),
     ASSISTANT_SERVICE_SECRET: randomBytes(32).toString("hex"),
     ASSISTANT_API_ORIGIN: "http://127.0.0.1:3000",
@@ -18,6 +22,13 @@ async function main() {
     ASSISTANT_MODEL: "qwen2.5:7b",
     ASSISTANT_OLLAMA_ORIGIN: "http://host.docker.internal:11434",
     ...old,
+    ...(ollamaRag
+      ? {
+          ASSISTANT_ENGINE: "OLLAMA",
+          ASSISTANT_FAST_PATH: "false",
+          ASSISTANT_GENERATOR: "GEMINI",
+        }
+      : {}),
   };
   await mkdir(".local/assistant", { recursive: true });
   await writeFile(
@@ -40,6 +51,9 @@ async function main() {
     JSON.stringify({
       event: "assistant.configuration.saved",
       engine: value.ASSISTANT_ENGINE,
+      fastPath: value.ASSISTANT_FAST_PATH === "true",
+      generator: value.ASSISTANT_GENERATOR,
+      ollamaRag,
       privateFiles: [".env.assistant.local", ".local/assistant/agent.env"],
     }),
   );
