@@ -20,6 +20,51 @@ import {
 } from "class-validator";
 import { PageDto } from "./common.dto";
 export class AssistantFiltersDto {
+  @ApiPropertyOptional()
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(1880)
+  @Max(2200)
+  yearFrom?: number;
+  @ApiPropertyOptional()
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(1880)
+  @Max(2200)
+  yearTo?: number;
+  @ApiPropertyOptional()
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ArrayUnique()
+  @Matches(/^[a-z0-9-]{1,100}$/, { each: true })
+  genres?: string[];
+  @ApiPropertyOptional()
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ArrayUnique()
+  @Matches(/^[a-z0-9-]{1,100}$/, { each: true })
+  excludeGenres?: string[];
+  @ApiPropertyOptional()
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @Matches(/^[A-Z]{2}$/, { each: true })
+  excludeCountries?: string[];
+  @ApiPropertyOptional()
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  excludeTitleIds?: string[];
+  @ApiPropertyOptional()
+  @ValidateIf((_, v) => v !== undefined)
+  @IsBoolean()
+  playableOnly?: boolean;
+
   @ApiPropertyOptional({ enum: ["MOVIE", "SERIES"] })
   @ValidateIf((_, v) => v !== undefined)
   @IsIn(["MOVIE", "SERIES"])
@@ -83,6 +128,14 @@ export class AssistantToolDto {
   @IsObject() args!: Record<string, unknown>;
 }
 export class AssistantSearchDto extends AssistantFiltersDto {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @MaxLength(500)
+  semanticQuery?: string;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @IsUUID()
+  similarTo?: string;
   @IsString() @MaxLength(300) query = "";
   @IsInt() @Min(1) @Max(5) limit = 5;
 }
@@ -136,4 +189,15 @@ export class AssistantFailureDto {
     "AGENT_WORKER_UNAVAILABLE",
   ])
   code!: string;
+}
+
+export class AssistantUserFeedbackDto {
+  @ApiProperty({ enum: ["UP", "DOWN"] }) @IsIn(["UP", "DOWN"]) rating!:
+    "UP" | "DOWN";
+  @ApiPropertyOptional({
+    enum: ["NOT_RELEVANT", "WRONG_FILTER", "MISSING_DATA", "TOO_SLOW", "OTHER"],
+  })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsIn(["NOT_RELEVANT", "WRONG_FILTER", "MISSING_DATA", "TOO_SLOW", "OTHER"])
+  reason?: string;
 }

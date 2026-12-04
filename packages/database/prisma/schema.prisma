@@ -1106,6 +1106,7 @@ model assistant_run_steps {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model assistant_runs {
+  user_feedback Json?
   id                                                                        String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   user_id                                                                   String                @db.Uuid
   auth_session_id                                                           String                @db.Uuid

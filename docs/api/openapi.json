@@ -7696,6 +7696,218 @@
         ]
       }
     },
+    "/api/v1/assistant/runs/{id}/feedback": {
+      "put": {
+        "operationId": "AssistantController_feedback",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantUserFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated owner-scoped assistant data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantUserFeedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication/session required."
+          },
+          "403": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run absent, expired or owned by another account."
+          },
+          "405": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Problem Details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save or replace your feedback on a completed assistant answer; same value is idempotent.",
+        "tags": [
+          "Viewer / Assistant"
+        ]
+      }
+    },
     "/api/v1/me/recommendations": {
       "get": {
         "operationId": "RecommendationsController_feed",
@@ -33860,6 +34072,39 @@
       "AssistantFiltersDto": {
         "type": "object",
         "properties": {
+          "yearFrom": {
+            "type": "number"
+          },
+          "yearTo": {
+            "type": "number"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excludeGenres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excludeCountries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excludeTitleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "playableOnly": {
+            "type": "boolean"
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -33907,6 +34152,31 @@
         },
         "required": [
           "message"
+        ]
+      },
+      "AssistantUserFeedbackDto": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NOT_RELEVANT",
+              "WRONG_FILTER",
+              "MISSING_DATA",
+              "TOO_SLOW",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "rating"
         ]
       },
       "RecommendationPreferencesDto": {
@@ -35501,11 +35771,21 @@
           "version": {
             "type": "string"
           },
+          "hasPlayableVideo": {
+            "type": "boolean",
+            "description": "Published metadata can be returned when false; no playback access is implied."
+          },
           "synopsis": {
             "type": "string"
           },
           "url": {
             "type": "string"
+          },
+          "matchReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -35808,6 +36088,32 @@
             "items": {
               "type": "string"
             }
+          },
+          "appliedFilters": {
+            "$ref": "#/components/schemas/AssistantFiltersDto"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retrieval": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "nullable": true
+              },
+              "query": {
+                "type": "string",
+                "nullable": true
+              },
+              "cacheHit": {
+                "type": "boolean"
+              }
+            },
+            "required": []
           }
         },
         "required": [
@@ -35873,6 +36179,20 @@
               "OLLAMA"
             ],
             "nullable": true
+          },
+          "userFeedback": {
+            "$ref": "#/components/schemas/AssistantUserFeedback",
+            "nullable": true
+          },
+          "durationMs": {
+            "type": "number",
+            "nullable": true,
+            "description": "Execution time after claim."
+          },
+          "totalDurationMs": {
+            "type": "number",
+            "nullable": true,
+            "description": "Time from creation to completion, including queue wait."
           }
         },
         "required": [
@@ -35881,6 +36201,39 @@
           "message",
           "createdAt",
           "expiresAt"
+        ]
+      },
+      "AssistantUserFeedback": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_RELEVANT",
+              "WRONG_FILTER",
+              "MISSING_DATA",
+              "TOO_SLOW",
+              "OTHER",
+              null
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "rating",
+          "reason",
+          "updatedAt"
         ]
       },
       "AssistantCapabilities": {
@@ -35913,6 +36266,12 @@
             "enum": [
               5
             ]
+          },
+          "fastPath": {
+            "type": "boolean"
+          },
+          "semanticSearch": {
+            "type": "boolean"
           }
         },
         "required": [

@@ -11,6 +11,9 @@ import { HELP_ARTICLES } from "../../../../packages/assistant/src/help";
 import {
   normalized,
   rankCatalog,
+  rankSimilarCatalog,
+  lexicalMatches,
+  fuseSearch,
   terms,
 } from "../../../../packages/assistant/src/search";
 import type {
@@ -27,9 +30,14 @@ import {
 } from "../dto/assistant.dto";
 import { RatingsService } from "./ratings.service";
 import { ReviewsService } from "./reviews.service";
+import { SemanticClient } from "../../../../packages/assistant/src/semantic";
+import { assistantConfiguration } from "../assistant.config";
 type Row = Record<string, any>;
 const fields =
-  "t.id,t.localized_title,t.original_title,t.kind,t.release_year,t.synopsis,t.version::text AS version,t.country_codes,t.original_language" + ",(" + publicTitle() + ") AS has_playable_video";
+  "t.id,t.localized_title,t.original_title,t.kind,t.release_year,t.synopsis,t.version::text AS version,t.country_codes,t.original_language" +
+  ",(" +
+  publicTitle() +
+  ") AS has_playable_video";
 const genres =
   "COALESCE((SELECT jsonb_agg(jsonb_build_object('slug',g.slug,'name',g.name) ORDER BY g.slug) FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id),'[]'::jsonb) AS genres";
 const aliases =
@@ -50,6 +58,10 @@ export function checkedArgs<T extends object>(
 }
 @Injectable()
 export class AssistantCatalogService {
+  private semanticClient?: SemanticClient;
+  async genres() {
+    return query(this.db, "SELECT slug,name FROM movie.genres ORDER BY slug");
+  }
   constructor(
     private readonly db: Database,
     private readonly ratings: RatingsService,
@@ -102,37 +114,168 @@ export class AssistantCatalogService {
     avoid: boolean,
     forced: AssistantFiltersDto = {},
   ) {
-    for (const key of ["kind", "year", "genre", "country"] as const) {
+    const keys = [
+      "kind",
+      "year",
+      "yearFrom",
+      "yearTo",
+      "genre",
+      "genres",
+      "excludeGenres",
+      "country",
+      "excludeCountries",
+      "excludeTitleIds",
+      "playableOnly",
+    ] as const;
+    for (const key of keys)
       if (
         forced[key] !== undefined &&
         dto[key] !== undefined &&
-        forced[key] !== dto[key]
+        JSON.stringify(forced[key]) !== JSON.stringify(dto[key])
       )
         fail("AGENT_CONTEXT_CHANGED");
-    }
     const f = { ...dto, ...forced };
+    if (
+      f.yearFrom !== undefined &&
+      f.yearTo !== undefined &&
+      f.yearFrom > f.yearTo
+    )
+      fail("VALIDATION_FAILED");
+    // Search the eligible catalog, rather than only the 1000 most recently published titles.
     const rows = await query(
       this.db,
       "SELECT " +
         fields +
         "," +
-        genres +
-        "," +
         aliases +
+        "," +
+        genres +
         "," +
         credits +
         " FROM movie.titles t WHERE " +
         catalogTitle() +
-        " AND ($1::text IS NULL OR t.kind=$1) AND ($2::int IS NULL OR t.release_year=$2) AND ($3::text IS NULL OR EXISTS(SELECT 1 FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id AND g.slug=$3)) AND ($4::text IS NULL OR $4=ANY(t.country_codes)) ORDER BY t.published_at DESC,t.id DESC LIMIT 1001",
-      [f.kind ?? null, f.year ?? null, f.genre ?? null, f.country ?? null],
+        " AND ($1::text IS NULL OR t.kind=$1) AND ($2::int IS NULL OR t.release_year=$2)" +
+        " AND ($3::text IS NULL OR EXISTS(SELECT 1 FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id AND g.slug=$3))" +
+        " AND ($4::text IS NULL OR $4=ANY(t.country_codes)) AND ($5::boolean=false OR (" +
+        publicTitle() +
+        "))" +
+        " AND ($6::int IS NULL OR t.release_year >= $6) AND ($7::int IS NULL OR t.release_year <= $7)" +
+        " AND NOT EXISTS(SELECT 1 FROM unnest($8::text[]) AS wanted(slug) WHERE NOT EXISTS(SELECT 1 FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id AND g.slug=wanted.slug))" +
+        " AND (cardinality($9::text[])=0 OR EXISTS(SELECT 1 FROM movie.title_genres known WHERE known.title_id=t.id)) AND NOT EXISTS(SELECT 1 FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id AND g.slug=ANY($9::text[]))" +
+        " AND (cardinality($10::text[])=0 OR cardinality(t.country_codes)>0) AND NOT(t.country_codes && $10::text[]) AND NOT(t.id=ANY($11::uuid[])) ORDER BY t.published_at DESC,t.id DESC",
+      [
+        f.kind ?? null,
+        f.year ?? null,
+        f.genre ?? null,
+        f.country ?? null,
+        f.playableOnly === true,
+        f.yearFrom ?? null,
+        f.yearTo ?? null,
+        f.genres ?? [],
+        f.excludeGenres ?? [],
+        f.excludeCountries ?? [],
+        f.excludeTitleIds ?? [],
+      ],
     );
-    const ranked = rankCatalog(
-      rows.slice(0, 1000) as any[],
-      dto.query,
-      dto.limit,
+    const seed = dto.similarTo ? await this.title(dto.similarTo, avoid) : null;
+    if (dto.similarTo && !seed) fail("RESOURCE_NOT_FOUND");
+    const candidates = rows as any[],
+      lexical = lexicalMatches(candidates, dto.query);
+    const cfg = assistantConfiguration();
+    this.semanticClient ??= new SemanticClient(
+      process.env.ASSISTANT_SEMANTIC_ORIGIN ?? "http://127.0.0.1:8011",
+      cfg.agentKey,
+      cfg.semantic,
+    );
+    const wantsSemantic =
+      !!dto.query.trim() &&
+      !seed &&
+      !lexical.some((x) => ["EXACT", "TITLE", "FUZZY"].includes(x.reason)) &&
+      terms(dto.query).length >= 2;
+    const semantic = wantsSemantic
+      ? await this.semanticClient.rank(
+          candidates,
+          dto.semanticQuery ?? dto.query,
+        )
+      : { ranking: [], available: false, cacheHit: false };
+    const ranked = (
+      seed
+        ? rankSimilarCatalog(
+            candidates,
+            {
+              id: seed.entityId,
+              localized_title: String(seed.fields.name),
+              release_year: seed.fields.year as number,
+              genres: seed.fields.genres as any[],
+              credits: seed.fields.credits as any[],
+            },
+            dto.limit,
+          )
+        : !dto.query.trim()
+          ? candidates.slice(0, dto.limit)
+          : fuseSearch(candidates, dto.query, semantic.ranking, dto.limit)
     ).map((r) => this.titleFact(r, avoid));
-    return { evidence: ranked, candidateTruncated: rows.length > 1000 };
+    const reasons: Record<string, string[]> = {};
+    for (const fact of ranked) {
+      const match = lexical.find((x) => x.item.id === fact.entityId);
+      const labels: string[] = [];
+      if (seed) {
+        const common = (fact.fields.genres as any[]).filter((g) =>
+          (seed.fields.genres as any[]).some((s) => s.slug === g.slug),
+        );
+        labels.push(
+          common.length
+            ? "Cùng thể loại: " + common.map((g) => g.name).join(", ")
+            : "Có người tham gia chung với phim nguồn",
+        );
+      } else if (match?.reason === "EXACT") labels.push("Khớp tên phim");
+      else if (match?.reason === "FUZZY")
+        labels.push("Tên gần giống từ bạn nhập");
+      else if (match && match.reason !== "BROWSE")
+        labels.push("Khớp từ khóa trong tên hoặc metadata");
+      if (
+        semantic.ranking.some((x) => x.id === fact.entityId && x.score >= 0.78)
+      )
+        labels.push("Được tìm bằng ngữ nghĩa nội dung");
+      if (Object.keys(forced).length)
+        labels.push("Phù hợp các bộ lọc đang áp dụng");
+      reasons[fact.entityId] = labels;
+    }
+    const exact = rows.filter((r: any) =>
+      [r.localized_title, r.original_title, ...(r.aliases ?? [])].some(
+        (n) => normalized(n ?? "") === normalized(dto.query),
+      ),
+    );
+    const appliedFilters = Object.fromEntries(
+      keys.filter((k) => f[k] !== undefined).map((k) => [k, f[k]]),
+    );
+    return {
+      evidence: ranked,
+      candidateTruncated: false,
+      ambiguous: !seed && !!dto.query && exact.length > 1,
+      retrieval: {
+        method: seed
+          ? "METADATA_SIMILARITY"
+          : !dto.query.trim()
+            ? "BROWSE"
+            : semantic.available
+              ? "HYBRID_E5"
+              : "LEXICAL_FUZZY",
+        query: dto.query,
+        appliedFilters,
+        reasons,
+        cacheHit: semantic.cacheHit,
+        notices:
+          wantsSemantic && cfg.semantic && !semantic.available
+            ? [
+                "Tìm ngữ nghĩa đang gián đoạn; kết quả hiện dùng từ khóa và tên gần giống.",
+              ]
+            : [],
+      },
+      ...(seed ? { dependencies: [seed] } : {}),
+    };
   }
+
   async episodes(id: string, avoid: boolean) {
     const title = await this.title(id, avoid);
     if (!title) fail("RESOURCE_NOT_FOUND");
@@ -209,14 +352,32 @@ export class AssistantCatalogService {
       ),
     };
   }
-  private matches(f: Record<string, any>, filter: AssistantFiltersDto) {
+  private matches(f: Row, filter: AssistantFiltersDto) {
     return (
+      (!filter.excludeGenres?.length || (f.genres?.length ?? 0) > 0) &&
+      (!filter.excludeCountries?.length || (f.countries?.length ?? 0) > 0) &&
       (!filter.kind || f.kind === filter.kind) &&
       (!filter.year || f.year === filter.year) &&
+      (filter.yearFrom === undefined ||
+        (typeof f.year === "number" && f.year >= filter.yearFrom)) &&
+      (filter.yearTo === undefined ||
+        (typeof f.year === "number" && f.year <= filter.yearTo)) &&
       (!filter.country || f.countries?.includes(filter.country)) &&
-      (!filter.genre || f.genres?.some((g: any) => g.slug === filter.genre))
+      (!filter.genre || f.genres?.some((g: any) => g.slug === filter.genre)) &&
+      (filter.genres ?? []).every((slug) =>
+        f.genres?.some((g: any) => g.slug === slug),
+      ) &&
+      !(filter.excludeGenres ?? []).some((slug) =>
+        f.genres?.some((g: any) => g.slug === slug),
+      ) &&
+      !(filter.excludeCountries ?? []).some((code) =>
+        f.countries?.includes(code),
+      ) &&
+      !(filter.excludeTitleIds ?? []).includes(f.id) &&
+      (filter.playableOnly !== true || f.hasPlayableVideo === true)
     );
   }
+
   async execute(
     tool: string,
     args: unknown,
@@ -251,7 +412,14 @@ export class AssistantCatalogService {
     stored: Evidence[],
     avoid: boolean,
     filters: AssistantFiltersDto = {},
+    dependencies: Evidence[] = [],
+    message = "",
+    retrieval: Row = {},
   ) {
+    for (const old of dependencies) {
+      const current = await this.title(old.entityId, avoid);
+      if (!current || current.version !== old.version) return this.changed();
+    }
     const selected: Evidence[] = [];
     for (const id of selection.titleIds) {
       const fact = await this.title(id, avoid);
@@ -353,8 +521,9 @@ export class AssistantCatalogService {
     const cards = titleFacts.map((x) => ({
       ...x.fields,
       url: "/titles/" + x.entityId,
+      matchReasons: retrieval.reasons?.[x.entityId] ?? [],
     }));
-    const sources = selected.map((x) => ({
+    const sources = [...selected, ...dependencies].map((x) => ({
       id: x.id,
       kind: x.kind,
       entityId: x.entityId,
@@ -414,6 +583,18 @@ export class AssistantCatalogService {
     if (episodes.length)
       answer =
         "Các tập đang xem được được liệt kê bên dưới. Danh sách hiển thị tối đa 20 tập.";
+    if (
+      titleFacts.length === 1 &&
+      !episodes.length &&
+      /\b(tap|mua|episode|season)\b/.test(normalized(message))
+    )
+      answer =
+        String(titleFacts[0].fields.name) +
+        ": Chưa có tập đủ điều kiện phát trên website. Điều này không có nghĩa phim không có tập trong dữ liệu gốc.";
+    if (dependencies.length && selection.kind !== "NEEDS_INPUT")
+      answer = cards.length
+        ? "Các phim tương tự theo thể loại hoặc đoàn phim trong kho được liệt kê bên dưới."
+        : "Chưa tìm thấy phim tương tự trong kho theo thể loại hoặc đoàn phim hiện có.";
     if (feedback.length) {
       answer = feedback
         .map((f) => {
@@ -451,6 +632,20 @@ export class AssistantCatalogService {
       })),
       sources,
       warnings: [],
+      retrieval: {
+        method: retrieval.method ?? null,
+        query: retrieval.query ?? null,
+        cacheHit: retrieval.cacheHit === true,
+      },
+      appliedFilters: retrieval.appliedFilters ?? filters,
+      notices: [
+        ...(retrieval.notices ?? []),
+        ...(filters.excludeGenres?.length || filters.excludeCountries?.length
+          ? [
+              "Phim thiếu dữ liệu cần thiết cho điều kiện loại trừ sẽ không được chọn.",
+            ]
+          : []),
+      ],
     });
   }
   private changed() {

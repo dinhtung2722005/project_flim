@@ -29,6 +29,7 @@ async function main() {
   if (!cfg.enabled) throw new Error("Assistant disabled.");
   const api = origin(cfg.apiOrigin),
     service = origin(cfg.agentOrigin);
+  let modelTail: Promise<void> = Promise.resolve();
   let stopping = false,
     broker: AssistantBroker | undefined;
   const log = (event: string) => console.log(JSON.stringify({ event }));
@@ -36,13 +37,14 @@ async function main() {
     path: string,
     body: unknown,
     headers: Record<string, string> = {},
+    timeoutMs = 8000,
   ) => {
     const r = await fetch(api + "/api/v1/internal/assistant/runs/" + path, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
       redirect: "error",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok)
@@ -73,7 +75,18 @@ async function main() {
     }, 10000);
     heartbeat.unref();
     const deadline = setTimeout(() => cancel.abort(), 125000);
+    let releaseModel: (() => void) | undefined;
     try {
+      if (claim.run.executionMode === "CATALOG") {
+        await post(wake.runId + "/fast-results", {}, headers, 120000);
+        log("assistant.run.fast_completed");
+        return;
+      }
+      const previous = modelTail;
+      modelTail = new Promise<void>((resolve) => {
+        releaseModel = resolve;
+      });
+      await previous;
       const res = await fetch(service + "/process", {
         method: "POST",
         headers: {
@@ -118,6 +131,7 @@ async function main() {
       }
       log("assistant.run.stopped");
     } finally {
+      releaseModel?.();
       clearInterval(heartbeat);
       clearTimeout(deadline);
     }

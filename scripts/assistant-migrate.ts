@@ -47,6 +47,9 @@ async function main() {
     await c.query(
       await readFile("docs/design/sql/movie-assistant-feedback-v1.sql", "utf8"),
     );
+    await c.query(
+      await readFile("docs/design/sql/movie-assistant-search-v2.sql", "utf8"),
+    );
     for (const name of names) {
       for (const permission of ["SELECT", "INSERT", "UPDATE", "DELETE"]) {
         const r = (
