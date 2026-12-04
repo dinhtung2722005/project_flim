@@ -68,7 +68,10 @@
     "db:catalog-batches": "ts-node --project apps/api/tsconfig.json scripts/catalog-batches-migrate.ts",
     "test:catalog-batches": "ts-node --project apps/api/tsconfig.json tests/catalog-batches.integration.ts",
     "assistant:model:setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Install-AssistantModelLocal.ps1 -EnableAssistant",
-    "assistant:start:local": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantLocal.ps1"
+    "assistant:start:local": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantLocal.ps1",
+    "assistant:semantic:setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantSemantic.ps1 -Install",
+    "benchmark:assistant:search": "ts-node --project apps/api/tsconfig.json scripts/assistant-search-benchmark.ts",
+    "test:assistant:search": "ts-node --project apps/api/tsconfig.json tests/assistant-search-logic.test.ts"
   },
   "engines": {
     "node": ">=22.12"
