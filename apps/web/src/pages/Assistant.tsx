@@ -8,10 +8,11 @@ import {
   Plus,
   ShieldCheck,
 } from "lucide-react";
-import { api, type Row } from "../lib/api";
-import { useAuth } from "../lib/state";
+import { api, type Row, type Page } from "../lib/api";
+import { useAuth, useData } from "../lib/state";
 import { ErrorBox, Spinner } from "../components/ui";
 import "../assistant.css";
+import { AssistantAnswerFeedback } from "../components/AssistantAnswerFeedback";
 import { AssistantFeedback } from "../components/AssistantFeedback";
 type Turn = { key: string; question: string; run?: Row; error?: Error };
 const terminal = new Set(["SUCCEEDED", "FAILED", "CANCELLED", "TIMED_OUT"]);
@@ -38,12 +39,34 @@ export function AssistantPage() {
   const candidate = params.get("titleId");
   const contextTitleId =
     candidate && /^[a-f0-9-]{36}$/i.test(candidate) ? candidate : undefined;
+  const genres = useData<Page>("/genres?limit=50");
+  const [filters, setFilters] = useState({
+    kind: "",
+    year: "",
+    yearFrom: "",
+    yearTo: "",
+    excludeGenre: "",
+    playableOnly: false,
+    genre: "",
+    country: "",
+  });
+  const [chosenTitle, setChosenTitle] = useState<string | undefined>(
+    contextTitleId,
+  );
+  const [chosenLabel, setChosenLabel] = useState("");
   const [capabilities, setCapabilities] = useState<Row | null>(null),
     [turns, setTurns] = useState<Turn[]>([]),
     [text, setText] = useState(""),
     [busy, setBusy] = useState(false),
     [avoidSpoilers, setAvoidSpoilers] = useState(true),
     [error, setError] = useState<Error | null>(null);
+  const filtersDirty = useRef(true);
+  function changeFilters(
+    value: typeof filters | ((old: typeof filters) => typeof filters),
+  ) {
+    filtersDirty.current = true;
+    setFilters(value);
+  }
   const input = useRef<HTMLTextAreaElement>(null),
     bottom = useRef<HTMLDivElement>(null),
     transcript = useRef<HTMLDivElement>(null);
@@ -82,10 +105,23 @@ export function AssistantPage() {
     const generation = ++epoch.current;
     const controller = new AbortController();
     setCapabilities(null);
+    setChosenTitle(contextTitleId);
+    setChosenLabel("");
+    setFilters({
+      kind: "",
+      year: "",
+      yearFrom: "",
+      yearTo: "",
+      excludeGenre: "",
+      playableOnly: false,
+      genre: "",
+      country: "",
+    });
     setTurns([]);
     setError(null);
     setBusy(false);
     parent.current = undefined;
+    filtersDirty.current = true;
     depth.current = 0;
     intent.current = null;
     api("/assistant/capabilities", { signal: controller.signal })
@@ -118,7 +154,7 @@ export function AssistantPage() {
       window.removeEventListener("pj-flim:logout", logout);
       window.removeEventListener("pj-flim:signout", logout);
     };
-  }, [user?.id, stop]);
+  }, [user?.id, contextTitleId, stop]);
   useEffect(() => {
     transcript.current?.scrollTo({
       top: transcript.current.scrollHeight,
@@ -127,14 +163,47 @@ export function AssistantPage() {
         : "smooth",
     });
   }, [turns, busy]);
-  async function send(question = text, chosenContext = contextTitleId) {
+  async function send(question = text, chosenContext = chosenTitle) {
     question = question.trim();
     if (!question || busy || !capabilities?.enabled) return;
     if (question.length > 2000) {
       setError(new Error("Câu hỏi tối đa 2.000 ký tự."));
       return;
     }
+    for (const key of ["year", "yearFrom", "yearTo"] as const)
+      if (
+        filters[key] &&
+        (!/^\d{4}$/.test(filters[key]) ||
+          Number(filters[key]) < 1880 ||
+          Number(filters[key]) > 2200)
+      ) {
+        setError(new Error("Năm phải nằm trong khoảng 1880–2200."));
+        return;
+      }
+    if (
+      filters.yearFrom &&
+      filters.yearTo &&
+      Number(filters.yearFrom) > Number(filters.yearTo)
+    ) {
+      setError(new Error("Năm bắt đầu phải nhỏ hơn hoặc bằng năm kết thúc."));
+      return;
+    }
+    const requestedFilters = {
+      ...(filters.kind ? { kind: filters.kind } : {}),
+      ...(filters.year ? { year: Number(filters.year) } : {}),
+      ...(filters.yearFrom ? { yearFrom: Number(filters.yearFrom) } : {}),
+      ...(filters.yearTo ? { yearTo: Number(filters.yearTo) } : {}),
+      ...(filters.genre ? { genre: filters.genre } : {}),
+      ...(filters.excludeGenre
+        ? { excludeGenres: [filters.excludeGenre] }
+        : {}),
+      ...(filters.country ? { country: filters.country } : {}),
+      ...(filters.playableOnly ? { playableOnly: true } : {}),
+    };
     const body = {
+      ...(!parent.current || filtersDirty.current
+        ? { filters: requestedFilters }
+        : {}),
       message: question,
       limit: 5,
       avoidSpoilers,
@@ -174,6 +243,7 @@ export function AssistantPage() {
         signal: task.controller.signal,
       });
       task.id = created.data.id;
+      filtersDirty.current = false;
       if (!current()) {
         void api("/assistant/runs/" + task.id, { method: "DELETE" }).catch(
           () => {},
@@ -181,6 +251,10 @@ export function AssistantPage() {
         return;
       }
       update(created.data);
+      if (chosenContext) {
+        setChosenTitle(undefined);
+        setChosenLabel("");
+      }
       intent.current = null;
       const start = Date.now();
       let delay = 700;
@@ -241,6 +315,8 @@ export function AssistantPage() {
     await stop();
     setTurns([]);
     setError(null);
+    setChosenTitle(undefined);
+    setChosenLabel("");
     parent.current = undefined;
     depth.current = 0;
     intent.current = null;
@@ -249,7 +325,7 @@ export function AssistantPage() {
   const examples = [
     "Có phim nào đang xem được?",
     "Đổi chất lượng video thế nào?",
-    "Làm sao lưu phim yêu thích?",
+    "Tìm phim về du hành thời gian",
   ];
   return (
     <div className="container assistant-page">
@@ -274,6 +350,198 @@ export function AssistantPage() {
           nhạy cảm.
         </span>
       </div>
+      <details className="assistant-filter-panel">
+        <summary>
+          Bộ lọc tìm phim
+          {Object.values(filters).some(Boolean) ? " · đang áp dụng" : ""}
+        </summary>
+        <p className="muted">
+          Áp dụng cho các câu hỏi tìm phim tiếp theo. Chọn phim hoặc dùng số thứ
+          tự để hỏi tiếp về kết quả.
+        </p>
+        <div className="assistant-filter-fields">
+          <label>
+            Loại phim
+            <select
+              aria-label="Lọc loại phim"
+              disabled={busy}
+              value={filters.kind}
+              onChange={(e) =>
+                changeFilters((v) => ({ ...v, kind: e.target.value }))
+              }
+            >
+              <option value="">Tất cả</option>
+              <option value="MOVIE">Phim lẻ</option>
+              <option value="SERIES">Phim bộ</option>
+            </select>
+          </label>
+          <label>
+            Năm phát hành
+            <input
+              aria-label="Lọc năm phát hành"
+              type="number"
+              min="1880"
+              max="2200"
+              placeholder="Tất cả"
+              disabled={busy}
+              value={filters.year}
+              onChange={(e) =>
+                changeFilters((v) => ({ ...v, year: e.target.value }))
+              }
+            />
+          </label>
+          <label>
+            Thể loại
+            <select
+              aria-label="Lọc thể loại"
+              disabled={busy}
+              value={filters.genre}
+              onChange={(e) =>
+                changeFilters((v) => ({ ...v, genre: e.target.value }))
+              }
+            >
+              <option value="">Tất cả</option>
+              {genres.data?.data.map((g) => (
+                <option key={g.id} value={g.slug}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Quốc gia
+            <select
+              aria-label="Lọc quốc gia"
+              disabled={busy}
+              value={filters.country}
+              onChange={(e) =>
+                changeFilters((v) => ({ ...v, country: e.target.value }))
+              }
+            >
+              <option value="">Tất cả</option>
+              {[
+                ["VN", "Việt Nam"],
+                ["KR", "Hàn Quốc"],
+                ["JP", "Nhật Bản"],
+                ["CN", "Trung Quốc"],
+                ["US", "Mỹ"],
+                ["GB", "Anh"],
+                ["TH", "Thái Lan"],
+                ["IN", "Ấn Độ"],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="assistant-filter-fields">
+          <label>
+            Từ năm
+            <input
+              aria-label="Lọc từ năm"
+              type="number"
+              min="1880"
+              max="2200"
+              value={filters.yearFrom}
+              disabled={busy}
+              onChange={(e) =>
+                changeFilters((v) => ({
+                  ...v,
+                  yearFrom: e.target.value,
+                  year: "",
+                }))
+              }
+            />
+          </label>
+          <label>
+            Đến năm
+            <input
+              aria-label="Lọc đến năm"
+              type="number"
+              min="1880"
+              max="2200"
+              value={filters.yearTo}
+              disabled={busy}
+              onChange={(e) =>
+                changeFilters((v) => ({
+                  ...v,
+                  yearTo: e.target.value,
+                  year: "",
+                }))
+              }
+            />
+          </label>
+          <label>
+            Loại trừ thể loại
+            <select
+              aria-label="Loại trừ thể loại"
+              disabled={busy}
+              value={filters.excludeGenre}
+              onChange={(e) =>
+                changeFilters((v) => ({ ...v, excludeGenre: e.target.value }))
+              }
+            >
+              <option value="">Không loại trừ</option>
+              {genres.data?.data.map((g) => (
+                <option key={g.id} value={g.slug}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="assistant-check">
+            <input
+              type="checkbox"
+              checked={filters.playableOnly}
+              disabled={busy}
+              onChange={(e) =>
+                changeFilters((v) => ({ ...v, playableOnly: e.target.checked }))
+              }
+            />
+            Chỉ phim đang xem được
+          </label>
+        </div>
+        <button
+          type="button"
+          className="button ghost small"
+          disabled={busy}
+          onClick={() =>
+            changeFilters({
+              kind: "",
+              year: "",
+              yearFrom: "",
+              yearTo: "",
+              genre: "",
+              excludeGenre: "",
+              country: "",
+              playableOnly: false,
+            })
+          }
+        >
+          Xóa bộ lọc
+        </button>
+      </details>
+      {chosenTitle && (
+        <div className="assistant-context" role="status">
+          <span>Đang hỏi về: {chosenLabel || "phim đã chọn"}</span>
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={busy}
+            onClick={() => {
+              setChosenTitle(undefined);
+              setChosenLabel("");
+              parent.current = undefined;
+              depth.current = 0;
+              input.current?.focus();
+            }}
+          >
+            Bỏ chọn phim
+          </button>
+        </div>
+      )}
       {!capabilities && !error && <Spinner label="Đang kết nối trợ lý…" />}
       {capabilities && !capabilities.enabled && (
         <div className="panel">
@@ -346,11 +614,35 @@ export function AssistantPage() {
               )}
               {t.run?.result && (
                 <>
+                  <small className="assistant-engine">
+                    {t.run.engine === "CATALOG" ? "Tra cứu nhanh" : "Qwen"}
+                    {Number.isFinite(t.run.totalDurationMs ?? t.run.durationMs)
+                      ? " · " +
+                        (
+                          (t.run.totalDurationMs ?? t.run.durationMs) / 1000
+                        ).toFixed(1) +
+                        " giây"
+                      : ""}
+                  </small>
+                  <AppliedFilters
+                    filters={t.run.result.appliedFilters ?? {}}
+                    genres={genres.data?.data ?? []}
+                  />
+                  {t.run.result.notices?.map(
+                    (notice: string, index: number) => (
+                      <p className="assistant-notice" key={index}>
+                        {notice}
+                      </p>
+                    ),
+                  )}
                   <p className="assistant-answer-text">{t.run.result.answer}</p>
                   {t.run.result.cards?.length > 0 && (
                     <div className="assistant-cards">
-                      {t.run.result.cards.map((card: Row) => (
+                      {t.run.result.cards.map((card: Row, index: number) => (
                         <div className="assistant-film" key={card.id}>
+                          <span className="assistant-option-number">
+                            Phim {index + 1}
+                          </span>
                           <h3>
                             <Link to={safeLink(card.url)}>{card.name}</Link>
                           </h3>
@@ -358,11 +650,25 @@ export function AssistantPage() {
                             {card.year ?? "Chưa có năm"} ·{" "}
                             {card.kind === "SERIES" ? "Phim bộ" : "Phim lẻ"}
                           </p>
-                          {card.hasPlayableVideo === false && <p className="muted">Chưa có video</p>}
+                          {card.hasPlayableVideo === false && (
+                            <p className="muted">Chưa có video</p>
+                          )}
                           {card.genres?.length > 0 && (
                             <p>
                               {card.genres.map((g: Row) => g.name).join(" · ")}
                             </p>
+                          )}
+                          {card.matchReasons?.length > 0 && (
+                            <ul
+                              className="assistant-match-reasons"
+                              aria-label="Lý do gợi ý"
+                            >
+                              {card.matchReasons.map(
+                                (reason: string, index: number) => (
+                                  <li key={index}>{reason}</li>
+                                ),
+                              )}
+                            </ul>
                           )}
                           <div className="assistant-film-actions">
                             <Link
@@ -374,11 +680,25 @@ export function AssistantPage() {
                             <button
                               className="button ghost small"
                               disabled={busy}
+                              onClick={() => {
+                                setChosenTitle(card.id);
+                                setChosenLabel(card.name);
+                                input.current?.focus();
+                              }}
+                            >
+                              Chọn phim này
+                            </button>
+                            <button
+                              className="button ghost small"
+                              disabled={busy}
                               onClick={() =>
-                                void send("Phim này có những tập nào?", card.id)
+                                void send(
+                                  "Gợi ý phim tương tự phim này.",
+                                  card.id,
+                                )
                               }
                             >
-                              Hỏi về phim này
+                              Phim tương tự
                             </button>
                             <button
                               className="button ghost small"
@@ -423,6 +743,7 @@ export function AssistantPage() {
                       ))}
                     </ul>
                   )}
+                  <AssistantAnswerFeedback run={t.run} />
                   {t.run.result.sources?.length > 0 && (
                     <details className="assistant-sources">
                       <summary>
@@ -514,6 +835,37 @@ export function AssistantPage() {
           )}
         </div>
       </form>
+    </div>
+  );
+}
+
+function AppliedFilters({ filters, genres }: { filters: Row; genres: Row[] }) {
+  const name = (slug: string) =>
+    genres.find((g) => g.slug === slug)?.name ?? slug.replaceAll("-", " ");
+  const labels: string[] = [];
+  if (filters.kind)
+    labels.push(filters.kind === "MOVIE" ? "Phim lẻ" : "Phim bộ");
+  if (filters.year) labels.push("Năm " + filters.year);
+  if (filters.yearFrom) labels.push("Từ " + filters.yearFrom);
+  if (filters.yearTo) labels.push("Đến " + filters.yearTo);
+  if (filters.genre) labels.push(name(filters.genre));
+  for (const slug of filters.genres ?? []) labels.push(name(slug));
+  for (const slug of filters.excludeGenres ?? [])
+    labels.push("Không " + name(slug));
+  const regions = new Intl.DisplayNames(["vi"], { type: "region" });
+  if (filters.country)
+    labels.push(regions.of(filters.country) ?? filters.country);
+  for (const country of filters.excludeCountries ?? [])
+    labels.push("Không " + (regions.of(country) ?? country));
+  if (filters.playableOnly) labels.push("Đang xem được");
+  if (filters.excludeTitleIds?.length)
+    labels.push("Đã loại " + filters.excludeTitleIds.length + " phim");
+  if (!labels.length) return null;
+  return (
+    <div className="assistant-applied-filters" aria-label="Bộ lọc đang áp dụng">
+      {[...new Set(labels)].map((label) => (
+        <span key={label}>{label}</span>
+      ))}
     </div>
   );
 }

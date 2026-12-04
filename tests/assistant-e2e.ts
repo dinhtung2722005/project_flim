@@ -40,6 +40,7 @@ export async function runAssistantE2E(c: {
     key: process.env.OMDB_API_KEY,
     token: process.env.TMDB_API_READ_TOKEN,
     enabled: process.env.REVIEWS_ENABLED,
+    fast: process.env.ASSISTANT_FAST_PATH,
   };
   const ratings = c.app.get(RatingsService),
     originalClient = ratings.client;
@@ -255,11 +256,30 @@ export async function runAssistantE2E(c: {
       timeout: 30000,
     });
     checks++;
+    await expect(
+      page.locator(".assistant-option-number").first(),
+    ).toContainText("Phim 1");
+    checks++;
+    // Other public fixtures are valid browse results; request a named title before following up.
+    await page.getByRole("button", { name: "Cuộc trò chuyện mới" }).click();
+    await page.getByLabel("Câu hỏi cho trợ lý phim").fill("Tìm phim Alpha");
+    await page.getByRole("button", { name: "Gửi", exact: true }).click();
     await expect(page.locator(".assistant-answer-text").last()).toContainText(
       "Alpha",
+      { timeout: 30000 },
     );
     checks++;
-    await page.getByRole("button", { name: "Hỏi về phim này" }).first().click();
+    await page
+      .getByRole("button", { name: "Chọn phim này", exact: true })
+      .first()
+      .click();
+    await expect(page.locator(".assistant-context")).toContainText("Alpha");
+    await expect(page.getByLabel("Câu hỏi cho trợ lý phim")).toBeFocused();
+    checks += 2;
+    await page
+      .getByLabel("Câu hỏi cho trợ lý phim")
+      .fill("Phim này có những tập nào?");
+    await page.getByRole("button", { name: "Gửi", exact: true }).click();
     await expect(page.locator(".assistant-episodes a").first()).toBeVisible({
       timeout: 30000,
     });
@@ -369,6 +389,84 @@ export async function runAssistantE2E(c: {
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
     await expect(page.locator(".assistant-turn")).toHaveCount(0);
     checks++;
+    process.env.ASSISTANT_FAST_PATH = "true";
+    await page.getByText("Bộ lọc tìm phim", { exact: false }).click();
+    await page.getByLabel("Lọc từ năm").fill("2026");
+    await page.getByLabel("Lọc đến năm").fill("2026");
+    await page.getByLabel("Câu hỏi cho trợ lý phim").fill("Tìm phim Alpha");
+    await page.getByRole("button", { name: "Gửi", exact: true }).click();
+    await expect(
+      page.locator(".assistant-turn").last().locator(".assistant-film h3"),
+    ).toContainText("Alpha", { timeout: 30000 });
+    checks++;
+    await expect(
+      page.locator(".assistant-turn").last().locator(".assistant-engine"),
+    ).toContainText("Tra cứu nhanh");
+    checks++;
+    await expect(
+      page.locator(".assistant-turn").last().getByLabel("Bộ lọc đang áp dụng"),
+    ).toContainText("Từ 2026");
+    checks++;
+    await expect(
+      page.locator(".assistant-turn").last().getByLabel("Lý do gợi ý"),
+    ).toContainText("Khớp");
+    checks++;
+    const vote = page
+      .locator(".assistant-turn")
+      .last()
+      .getByLabel("Đánh giá câu trả lời");
+    await vote
+      .getByRole("button", { name: "Không phù hợp", exact: true })
+      .click();
+    await expect(
+      vote.getByRole("button", { name: "Không phù hợp", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    checks++;
+    await vote.getByLabel("Lý do phản hồi").selectOption("WRONG_FILTER");
+    await expect(vote.getByRole("status")).toContainText("Đã lưu phản hồi");
+    checks++;
+    await expect
+      .poll(async () =>
+        Number(
+          (
+            await c.fixtures.query(
+              "SELECT count(*)::int AS n FROM movie.assistant_runs WHERE user_id=$1 AND user_feedback->>'reason'='WRONG_FILTER'",
+              [another.id],
+            )
+          ).rows[0].n,
+        ),
+      )
+      .toBe(1);
+    checks++;
+    await page
+      .getByLabel("Câu hỏi cho trợ lý phim")
+      .fill("Chỉ lấy phim đang xem được");
+    await page.getByRole("button", { name: "Gửi", exact: true }).click();
+    await expect(
+      page.locator(".assistant-turn").last().getByLabel("Bộ lọc đang áp dụng"),
+    ).toContainText("Đang xem được", { timeout: 30000 });
+    checks++;
+    await expect(
+      page.locator(".assistant-turn").last().getByLabel("Bộ lọc đang áp dụng"),
+    ).toContainText("Từ 2026");
+    checks++;
+    await page.getByRole("button", { name: "Xóa bộ lọc", exact: true }).click();
+    await expect(page.getByLabel("Lọc từ năm")).toHaveValue("");
+    checks++;
+    await page
+      .getByLabel("Câu hỏi cho trợ lý phim")
+      .fill("Tìm phim Archival Needle");
+    await page.getByRole("button", { name: "Gửi", exact: true }).click();
+    await expect(
+      page.locator(".assistant-turn").last().locator(".assistant-film h3"),
+    ).toContainText("Archival Needle", { timeout: 30000 });
+    checks++;
+    eq(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      true,
+    );
     eq(errors, []);
     await context.close();
     const report = {
@@ -391,6 +489,7 @@ export async function runAssistantE2E(c: {
       OMDB_API_KEY: original.key,
       TMDB_API_READ_TOKEN: original.token,
       REVIEWS_ENABLED: original.enabled,
+      ASSISTANT_FAST_PATH: original.fast,
     }))
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
