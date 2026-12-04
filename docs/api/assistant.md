@@ -1,6 +1,6 @@
 # Chatbot tra cứu pj-Flim
 
-Triển khai 14/11/2026 tại E:\pj-Flim. UI: http://localhost:3000/assistant (đăng nhập). Có hai engine: CATALOG chạy tra cứu xác định trên dữ liệu website; OLLAMA dùng Qwen qua LangChain tool calling. Inference Qwen thật chưa được nghiệm thu; không gọi CATALOG là LLM đã chạy.
+Triển khai 14/11/2026 tại E:\pj-Flim. UI: http://localhost:3000/assistant (đăng nhập). Có hai engine: CATALOG chạy tra cứu xác định trên dữ liệu website; OLLAMA dùng Qwen qua LangChain tool calling. Qwen đã qua smoke và kiểm thử chức năng website local ngày03/12/2026; xem [cài model và bằng chứng](assistant-local-model.md). Chưa nghiệm thu tải/HA/production.
 
 ## Phạm vi đang có
 
@@ -112,7 +112,7 @@ Giữ Colab cho thử nghiệm notebook. Website cần Ollama endpoint riêng �
 4. Health Python kiểm model tag tồn tại; đây chưa phải smoke tool/JSON/quality. Chạy test inference thực, ghi digest/host/VRAM/timing trước khi đánh dấu đạt.
 5. Nếu model lỗi, run trả AGENT_MODEL_UNAVAILABLE; không tự đổi sang CATALOG rồi nói Qwen đã trả lời. Có thể chủ động cấu hình lại CATALOG để giữ tra cứu cơ bản.
 
-Runtime không có lệnh pull model hoặc installer Ollama tự động. LangChain bind_tools/tool_choice phụ thuộc adapter/model; không dựa vào tool_choice để ép model kết thúc. Tham khảo [ChatOllama bind_tools](https://reference.langchain.com/python/langchain-ollama/chat_models/ChatOllama/bind_tools), [Ollama tool calling](https://docs.ollama.com/capabilities/tool-calling).
+HTTP runtime không tự tải model theo lượt chat. Đã có script vận hành [assistant:model:setup](assistant-local-model.md) để tải/resume và kiểm model trước khi bật engine. LangChain bind_tools/tool_choice phụ thuộc adapter/model; không dựa vào tool_choice để ép model kết thúc. Tham khảo [ChatOllama bind_tools](https://reference.langchain.com/python/langchain-ollama/chat_models/ChatOllama/bind_tools), [Ollama tool calling](https://docs.ollama.com/capabilities/tool-calling).
 
 ## Mã lỗi mới
 
@@ -140,4 +140,14 @@ Remove-Item Env:PJ_FLIM_TEST_ASSISTANT_E2E
 
 Suite tự tạo/drop đúng database pj_flim_test_<random>, container/queue thử có prefix riêng. Không lấy phim thật/DB pj_flim làm fixture. E2E cần Docker, RabbitMQ, Chrome, build mới và Linux dependency cache theo script. Báo cáo [nghiệm thu 14/11](../testing/assistant-2026-11-14.md).
 
-Chưa có model inference thật, semantic index live, OMDb website, cá nhân hóa private context, SSE, load/HA/retention quy mô lớn hoặc nghiệm thu production. Đây là chatbot catalog/FAQ chạy được với CATALOG và adapter Qwen có code/tests fixtures.
+Đã kiểm inference Qwen local qua gateway và website; chưa semantic index live, cá nhân hóa private context, SSE, load/HA/retention quy mô lớn hoặc nghiệm thu production. CATALOG không gọi LLM; dữ liệu điểm/review thiếu key/cache vẫn báo chưa có dữ liệu.
+
+## Kết thúc lượt Qwen local
+
+Pha đọc dùng tool calling; khi đã có đủ bằng chứng hoặc tới lượt model cuối, agent chọn kết quả bằng JSON/schema. Các trường kind/titleIds/helpIds/episodeIds/evidenceIds đều bắt buộc; enum ID được giới hạn theo evidence quan sát, vẫn qua validator Python và backend. Đây không phải fallback CATALOG. Run UUID nội bộ không nằm trong prompt. Giới hạn4modelcalls/6tools/120giây không đổi.
+
+
+Cải tiến hội thoại 03/12/2026: [bộ lọc, chọn phim theo số thứ tự và phim tương tự](assistant-conversation.md).
+
+
+Cập nhật 03/12/2026 — [chatbot search v2](assistant-search-v2.md): bộ lọc nâng cao, E5 CPU local, nhánh tra cứu nhanh có nhãn đúng, refinement và phản hồi owner-only. CATALOG hiện có thể dùng hybrid E5 nhưng không chạy Qwen; các mô tả chỉ keyword trước đây là baseline lịch sử.

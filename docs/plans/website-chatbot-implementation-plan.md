@@ -1,6 +1,6 @@
 # Các bước xây chatbot đọc dữ liệu pj-Flim
 
-Ngày: 14/11/2026 — Asia/Saigon. Phiên bản: 1.1. Trạng thái: **CATALOG_BASELINE_RUNNING — Qwen/semantic live và nguồn ngoài chờ nghiệm thu**.
+Ngày lập: 14/11/2026. Cập nhật: 03/12/2026 — Asia/Saigon. Phiên bản: 1.4. Trạng thái: **WEBSITE_OLLAMA_LOCAL_VERIFIED — semantic index/nguồn/production còn gate riêng**.
 
 Liên quan: [plan agent](movie-ai-agent-plan.md), [plan chính](movie-streaming-platform-plan.md), [PoC Colab/OMDb](../../apps/agent/README.md). Các bước dưới vẫn là lộ trình đầy đủ; phần CATALOG baseline đã triển khai và chạy local, theo cập nhật hiện hành bên dưới.
 
@@ -12,13 +12,13 @@ Ví dụ: “Có phim khoa học viễn tưởng nào?”, “Phim này có nh�
 
 | Thành phần | Hiện đã có | Cần làm tiếp |
 | --- | --- | --- |
-| Website | /assistant chat/poll/cancel/source/context;9FAQ/help | Qwen live, chất lượng/UX benchmark |
-| Backend | Assistant DTO/controller/service,run owner/session,quota,evidence,gateway | Production/load/HA,model live |
-| Python | PoC snapshot và website gateway/server,Node MQ consumer,CATALOG/OLLAMA adapter | E5/model live,index sync |
-| Model | Thiết kế Qwen2.5:7b/Ollama, notebook bootstrap/smoke | Chưa nghiệm thu model/embedding thật và host phục vụ website |
-| Dữ liệu ngoài | OMDb lookup PoC qua mapping verified | Key/coverage live, policy, mapping/cache/quota dùng chung phía server |
+| Website | Qwen/tra cứu nhanh, fuzzy/E5, bộ lọc/refinement, reasons và feedback | Chất lượng real-user, catalog lớn |
+| Backend | Run owner/session/quota/evidence, parent/filter/dependency revalidation | Production/load/HA |
+| Python | Qwen JSON/tools, E5 CPU local private và cache | ANN/index bền, indexing worker |
+| Model | Qwen GPU và E5 CPU inference local đã thử | Colab đủ gate, chất lượng/tải/host production |
+| Dữ liệu ngoài | Website đọc điểm OMDb và cache review TMDB qua tool có policy/version | Coverage/nguồn live và gate quyền sử dụng từng nguồn |
 | Hàng đợi | Quorum inference AI/DLQ/outbox/consumer tách media | Indexing worker/HA/load |
-| Kiểm thử |103Python/160assistant gồm25CATALOG E2E,dependency import thật | Qwen/E5/GPU Colab,nguồn live,load/HA |
+| Kiểm thử | Routing/unit/API/database/Chrome/queue, smoke Qwen local; xem báo cáo mới nhất | Qwen/E5/GPU Colab đủ gate, nguồn live, load/HA |
 
 Không dùng số kiểm tra PoC làm bằng chứng E2E website. Redis hiện chưa tích hợp; không thiết kế MVP phụ thuộc Redis sẵn có.
 
@@ -222,3 +222,17 @@ Người dùng ưu tiên [notebook Colab](../../apps/agent/README.md) để th�
 ## Chatbot điểm/review — 24/11/2026
 
 Đã nối get_title_feedback với OMDb ratings và cache TMDB, TITLE+FEEDBACK evidence cùng titleIds, đọc lại version/generation/expiry khi render. UI có nút Điểm và review, nguồn/thang điểm/trạng thái; review mặc định metadata, opt-in đoạn trích600ký tự phía server. Body không gửi LLM/Colab hoặc lưu vào run evidence. Website giữ CATALOG; provider/model live chưa nghiệm thu. Xem [runbook](../api/assistant-feedback.md) và [kiểm thử](../testing/assistant-feedback-2026-11-24.md). AG05/08/09/11 và EXT vẫn IN_PROGRESS theo phạm vi đầy đủ.
+
+## Cập nhật hiện hành — 03/12/2026
+
+Các mục CATALOG/chưa endpoint năm 2026 bên trên ghi lại lịch sử baseline. Hiện website đã có Ollama/Qwen local riêng trên máy; Colab vẫn độc lập và không làm API thường trực.
+
+Bốn phần cải tiến đã triển khai: hiểu câu tìm/duyệt và bộ lọc; hỏi tiếp/chọn phim theo số thứ tự; phim tương tự metadata; kiểm thử có nhãn và end-to-end. Bước1/2/7/9/10 có tiến triển theo phạm vi này; similarity của bước4 mới là metadata baseline, chưa E5 live/index sync. Bước11 cá nhân hóa riêng tư và gate vận hành bước12 chưa hoàn tất. [Chi tiết sử dụng/thuật toán](../api/assistant-conversation.md), [bằng chứng](../testing/assistant-conversation-2026-12-03.md).
+
+
+## Search v2 — trạng thái hiện hành 03/12/2026
+
+Bước1/7/9/10: khoảng năm/điều kiện loại trừ, searchState owner-bound, bộ lọc/giải thích/thời gian/feedback đã triển khai. Bước4: website dùng E5 CPU live với exact vector scoring/cache theo text hash, kết hợp lexical/fuzzy bằng RRF; chưa ANN/index bền/indexing worker. Bước2/8: Qwen giữ nhánh model, câu rõ dùng fast CATALOG có nhãn đúng và queue chung; không giả inference. Bước12: đã có benchmark curated200biếnthể, API/Chrome/queue và model/embedding local, chưa real-user/loadHA/production. Bước11 private personalization vẫn mở. [Runbook](../api/assistant-search-v2.md), [kiểm thử](../testing/assistant-search-v2-2026-12-03.md).
+
+## Nhận diện hội thoại thông thường — 03/12/2026
+Đã sửa lỗi “hi” trả “chưa tìm thấy phim”: chào/cảm ơn/tạm biệt/hỏi trợ lý làm gì được phân loại trước tìm kiếm và trước bộ lọc kế thừa. Mỗi câu xã giao chỉ lấy một HELP article tương ứng; không lẫn hướng dẫn đổi chất lượng vì token “chat”. Giữ bộ lọc/query/thứ tự ứng viên qua lượt chào, nhưng không hiện chip bộ lọc hoặc đánh giá độ phù hợp trên câu chào. Nhãn Phản hồi nhanh, engine CATALOG; nhánh model thông thường vẫn OLLAMA. Bộ nhận diện có giới hạn, chưa phải khả năng đối thoại tự do. 177 logic,733 backend-E2E,7 lượt Chrome (desktop/390px) đạt; không đổi schema/quyền/API. Xem [runbook](../api/assistant-search-v2.md).

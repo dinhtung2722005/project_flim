@@ -226,3 +226,6 @@ poster() dùng helper cloudinary-image.ts. PublicID thông thường giữ VITE_
 ## Hiển thị phim chưa có video — 03/12/2026
 
 Catalog và trang chi tiết nhận hasPlayableVideo. false hiện nhãn/nút khóa “Chưa có video”, vẫn mở metadata/ảnh/đoàn phim/lưu yêu thích; không tạo link hoặc request playback. Admin chi tiết phim có checkbox hiển thị khi chưa cóvideo để gửi metadataOnly=true với catalog.publish và ETag. Hướng dẫn/giới hạn batch và bằng chứng [metadata catalog](api/metadata-catalog.md).4phimlisttest hiện công khai cho khách; không mở draft hoặc episode chưa sẵn sàng.
+
+
+Cập nhật 03/12/2026 — [chatbot search v2](api/assistant-search-v2.md): bộ lọc nâng cao, E5 CPU local, nhánh tra cứu nhanh có nhãn đúng, refinement và phản hồi owner-only. CATALOG hiện có thể dùng hybrid E5 nhưng không chạy Qwen; các mô tả chỉ keyword trước đây là baseline lịch sử.
