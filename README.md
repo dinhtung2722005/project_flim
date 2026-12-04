@@ -18,12 +18,13 @@ Nền tảng web xem phim theo yêu cầu, gồm giao diện người xem, trang
 3. [Cấu trúc dự án](#cấu-trúc-dự-án)
 4. [Cài đặt lần đầu](#cài-đặt-lần-đầu)
 5. [Chạy dự án](#chạy-dự-án)
-6. [Chatbot local và Google Colab](#chatbot-local-và-google-colab) · [Kiến trúc chatbot](#kiến-trúc-tổng-thể-chatbot) · [RAG](#kiến-trúc-rag-của-chatbot)
-7. [Thiết kế database và API](#thiết-kế-database-và-api)
-8. [Kiểm thử](#kiểm-thử)
-9. [Khắc phục lỗi](#khắc-phục-lỗi)
-10. [Giới hạn và phát triển tiếp](#giới-hạn-và-phát-triển-tiếp)
-11. [Tài liệu](#tài-liệu)
+6. [Phát video và vị trí code](#phát-video-và-vị-trí-code)
+7. [Chatbot local và Google Colab](#chatbot-local-và-google-colab) · [Kiến trúc chatbot](#kiến-trúc-tổng-thể-chatbot) · [RAG](#kiến-trúc-rag-của-chatbot)
+8. [Thiết kế database và API](#thiết-kế-database-và-api)
+9. [Kiểm thử](#kiểm-thử)
+10. [Khắc phục lỗi](#khắc-phục-lỗi)
+11. [Giới hạn và phát triển tiếp](#giới-hạn-và-phát-triển-tiếp)
+12. [Tài liệu](#tài-liệu)
 
 ## Tính năng
 
@@ -200,7 +201,7 @@ Không dùng `prisma db push` để thay thế baseline/grants. Đọc [database
 | .env.api.local | JWT/MFA/cursor keys, API, Cloudinary, OMDb/TMDB |
 | .env.worker.local | RabbitMQ, backup và callback |
 | .env.analytics.local | Khóa băm và queue thống kê |
-| .env.assistant.local | Engine, service/worker secrets, model và semantic flags |
+| .env.assistant.local | Engine, service/worker secrets, model, semantic flags và Gemini |
 | .env.catalog-images.local | Kho ảnh riêng khi dùng tính năng ảnh bìa tương ứng |
 
 Tham khảo các file `.env.*.example`. Chỉ commit cấu hình mẫu. Không đưa secret vào biến `VITE_`, README, notebook hoặc bundle frontend. Không in toàn bộ file môi trường để chia sẻ khi chẩn đoán.
@@ -211,7 +212,22 @@ Cloudinary dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_
 npm.cmd run cloudinary:configure
 ```
 
-Nguồn điểm dùng `OMDB_API_KEY`; nội dung review dùng `TMDB_API_READ_TOKEN`. OMDb không cung cấp danh sách bài review. Backend cần xác minh mapping tên/năm/loại phim trước khi hiển thị điểm nguồn ngoài.
+#### Cấu hình điểm IMDb/Metacritic và review
+
+Các biến dưới đây nằm trong **E:\pj-Flim\.env.api.local** trên máy chạy API. Điền khóa của riêng bạn thay cho giá trị minh họa:
+
+```dotenv
+OMDB_API_KEY=YOUR_OMDB_API_KEY
+TMDB_API_READ_TOKEN=YOUR_TMDB_READ_ACCESS_TOKEN
+REVIEWS_ENABLED=true
+```
+
+- **OMDb:** cấp điểm IMDb thang 10, số lượt đánh giá và Metascore thang 100. API đối chiếu tên/năm/loại phim; phim PUBLISHED có thể có điểm dù chưa có video. Giá trị nguồn N/A hoặc không tìm thấy giữ “Chưa có điểm”. OMDb không cung cấp danh sách bài review.
+- **TMDB:** cấp nội dung review riêng. Tại trang sửa phim trong admin, tìm đúng phim trên TMDB, đối chiếu tên/năm/loại, lưu liên kết rồi bấm **Tải review**. Review lưu trong PostgreSQL với TTL 24 giờ; admin chủ động đồng bộ, chưa có lịch tự refresh.
+- **Cache điểm:** RatingsService giữ trong RAM của từng tiến trình API: READY 24 giờ, NOT_FOUND 5 phút, lỗi 60 giây. Chưa có bảng lưu điểm bền vững; restart sẽ xóa cache và lượt mở giao diện tiếp theo sẽ tra lại qua endpoint. Có giới hạn 2 lượt đang xử lý và 200 lượt bắt đầu/ngày UTC cho mỗi tiến trình API.
+- **Giao diện:** thẻ phim dùng [MovieRatingBadges.tsx](apps/web/src/components/MovieRatingBadges.tsx), trang chi tiết dùng [MovieRatings.tsx](apps/web/src/components/MovieRatings.tsx); review dùng [Reviews.tsx](apps/web/src/components/Reviews.tsx). Backend xử lý provider, trình duyệt không nhận API key.
+
+Sau khi sửa cấu hình, restart API theo hướng dẫn chạy bên dưới. Gemini được cấu hình riêng trong **.env.assistant.local**, không thay thế OMDb/TMDB. Xem [runbook điểm](docs/api/ratings.md), [runbook review](docs/api/reviews.md) và [kết quả kiểm tra nguồn thật ngày 04/12/2026](docs/testing/providers-live-2026-12-04.md).
 
 ### 4. Tài khoản quản trị và demo
 
@@ -252,6 +268,52 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-LocalProce
 ```
 
 Lượt xem được tính từ sự kiện phát đủ điều kiện, khử trùng theo chính sách định danh/phim/ngày UTC; mở trang chi tiết không tự tăng lượt xem. Admin có báo cáo 7/30/90 ngày và CSV. Xem [thuật toán và vận hành](docs/api/view-statistics.md).
+
+## Phát video và vị trí code
+
+Mở trang **/watch/{episodeId}** để xem một tập đã đủ điều kiện phát. Metadata công khai chưa có video vẫn xem được tại trang chi tiết, nhưng không được cấp phiên phát.
+
+| Trách nhiệm | File chính |
+| --- | --- |
+| Player HLS, chọn chất lượng, buffer và phục hồi | [Watch.tsx](apps/web/src/pages/Watch.tsx) |
+| Định nghĩa API tạo/đọc/gia hạn/đóng phiên và nhận sự kiện | [viewer.controllers.ts](apps/api/src/controllers/viewer.controllers.ts), [playback.dto.ts](apps/api/src/dto/playback.dto.ts) |
+| Kiểm quyền, publication và asset; cấp phiên cùng URL đã ký | [playback.service.ts](apps/api/src/services/playback.service.ts) |
+| Cấu hình H.264/AAC và các mức phù hợp nguồn | [encoding-profiles.ts](packages/media/src/encoding-profiles.ts) |
+| Yêu cầu Cloudinary tạo HLS, tạo URL phân phối | [cloudinary.provider.ts](packages/media/src/cloudinary.provider.ts) |
+| Worker điều phối HLS/backup và xác minh đầu ra | [media-worker.ts](apps/worker/src/media-worker.ts), [hls-verifier.ts](packages/media/src/hls-verifier.ts) |
+| Theo dõi sự kiện phát, tiến độ và xem tiếp | [tracker.ts](apps/web/src/features/player/tracker.ts), [library.service.ts](apps/api/src/services/library.service.ts) |
+
+```mermaid
+sequenceDiagram
+  participant P as Player React
+  participant A as NestJS API
+  participant D as PostgreSQL
+  participant C as Cloudinary CDN
+  P->>A: POST /api/v1/episodes/{id}/playback-sessions
+  A->>D: Kiểm quyền, publication, HLS và backup đã xác minh
+  A-->>P: Phiên phát, URL HLS đã ký, token telemetry
+  P->>C: GET master/media playlist và segment
+  C-->>P: Dữ liệu video theo chất lượng đã chọn
+  P->>A: Sự kiện phát và tiến độ qua API tương ứng
+  P->>A: Gia hạn hoặc đóng phiên
+```
+
+- **Phát thích ứng:** hls.js chọn bitrate tự động theo mạng/buffer. Menu chất lượng lấy các mức thực từ manifest; không tạo thêm độ phân giải khi người dùng chọn. Nhánh HLS native tùy trình duyệt có thể không chọn mức thủ công.
+- **Khả năng phục hồi:** player giới hạn số lần phục hồi lỗi, buffer trước 30 giây (tối đa 60 giây), giữ buffer sau 30 giây. MP4 dự phòng chỉ dùng khi backend cấp nguồn đã xác minh; không phải phim nào cũng có.
+- **Phân phối:** video đi trực tiếp CDN → trình duyệt. Node xử lý phiên/quyền/tiến độ; RabbitMQ xử lý công việc HLS/backup trước khi phát. Hiện không có endpoint Node proxy từng segment hoặc phục vụ MP4 bằng Range.
+- **Giới hạn quyền CDN:** thời hạn phiên API chưa phải TTL của URL CDN. URL đã cấp chưa được thu hồi ngay khi đóng phiên; chưa có DRM.
+
+API chính, cùng tiền tố **/api/v1**:
+
+| Method | Đường dẫn | Mục đích |
+| --- | --- | --- |
+| POST | /episodes/{id}/playback-sessions | Tạo phiên; yêu cầu Idempotency-Key, hỗ trợ user/guest theo hợp đồng |
+| GET | /playback-sessions/{id} | Đọc phiên của mình, kiểm lại điều kiện phát |
+| POST | /playback-sessions/{id}/renewals | Gia hạn phiên; yêu cầu Idempotency-Key |
+| DELETE | /playback-sessions/{id} | Đóng phiên |
+| POST | /playback-sessions/{id}/events | Gửi sự kiện bằng token telemetry |
+
+Token quản lý phiên guest và token telemetry có mục đích riêng; xem hợp đồng header/body trong Swagger hoặc [Viewer API](docs/api/viewer-api.md). Mô tả thuật toán chi tiết: [streaming-algorithms.md](docs/design/streaming-algorithms.md); xử lý nền: [media-worker.md](docs/api/media-worker.md).
 
 ## Chatbot local và Google Colab
 
@@ -598,12 +660,13 @@ Bằng chứng gần nhất được ghi theo phạm vi, không cộng thành m�
 | Chatbot sau sửa lời chào | 177 logic và 733 API/E2E, gồm 240 search-v2/50 E2E |
 | Profile Ollama RAG → Gemini | 1.065 checks trên fixture API/database/Chrome/queue, gồm58Gemini/56E2E; model/provider trong suite là fixture |
 | Hai model thật trên website | Hitpig! và Moonrise Kingdom đều SUCCEEDED/OLLAMA/GEMINI/GENERATED; logsOllama có2lượt chat200, có citation và không pageerror |
+| Nguồn OMDb/TMDB thật ngày 04/12/2026 | Kiểm 5 trang chi tiết, điểm trên thẻ phim, mobile và luồng Qwen → Gemini đọc điểm/review; không pageerror hoặc gọi API provider trực tiếp từ browser |
 | Website thật sau sửa lời chào | 7 lượt Chrome thành công, giữ ordinal/refinement, 0 pageerror, mobile390px không tràn |
 | Python agent | 199 tests:197 đạt,2 skip widget tùy chọn; unit fixtures |
 | Qwen local trước bản sửa lời chào | Có kiểm API/model thật; lời chào mới dùng CATALOG, không gọi đó là inference |
 | Benchmark search | 200 biến thể curated/synthetic, top5 97,5%; chưa phải đánh giá người dùng thực |
 
-Report chi tiết: [hai model và Gemini](docs/testing/assistant-gemini-2026-12-04.md), [search v2](docs/testing/assistant-search-v2-2026-12-03.md), [metadata](docs/api/metadata-catalog.md), [model local](docs/api/assistant-local-model.md). Notebook sạch output/source-check không đồng nghĩa đã chạy lại Colab.
+Report chi tiết: [nguồn điểm/review thật](docs/testing/providers-live-2026-12-04.md), [hai model và Gemini](docs/testing/assistant-gemini-2026-12-04.md), [search v2](docs/testing/assistant-search-v2-2026-12-03.md), [metadata](docs/api/metadata-catalog.md), [model local](docs/api/assistant-local-model.md). Notebook sạch output/source-check không đồng nghĩa đã chạy lại Colab.
 
 ## Khắc phục lỗi
 

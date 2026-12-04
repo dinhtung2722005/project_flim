@@ -1360,3 +1360,27 @@ Kiểm README đạt:81liên kết local,13anchor mục lục,24lệnh npm có t
 Theo yêu cầu up project E:\pj-Flim, đã tách hai commit code và push origin/main thông thường, không force: ccfda55 Wikipedia fallback tự động;11a6939 Gemini generation và profile Ollama RAG. Đã đối chiếu refs/heads/main trên GitHub khớp11a6939eac8d740294014310263a18ed7e42a2ec. README/agent/plans và tiến trình được đưa vào commit tài liệu riêng của cùng lượt công bố.
 
 Đã kiểm riêng nội dung commitWikipedia bằng snapshot index: backend/frontendtypecheck và95unit đạt;81unitGemini đạt. Bằng chứng1065API/DB/Chrome/queue và2smokehai model thật đã có từ lượt triển khai, không báo là chạy lại mới. Audit nội dung sẽ công bố bằng exact local secrets và credential patterns không có finding; không stageenvlocal/.local/trọng số/video hoặc tài liệu Bloom/IoT cá nhân. GốcserviceREADME sửa đúng23services, assistant runbook phân biệt text không gửiQwen nhưng có context giới hạn gửiGemini. Không đổi runtime/database hoặc lịch sử đã công bố.
+
+## 04/12/2026 — Bật OMDb/TMDB thật
+
+Người dùng cấp hai credential, đã xác thựcOMDb/TMDB HTTP200 và lưu chỉ .env.api.local, không ghi giá trị vào memory/source/Git. APIrestart21932 nạpkey; OMDbInterstellar8,7/74, Hitpig5,2/null; HPChamber2002 IMDb7,5/Metascore63 tại lúcfetch. Đã map đúngTMDB672 qua API/If-Match/serververify và sync3review vàoPG, trạng tháiREADY; Chrome trangphim hiển thịđiểmthật. Không sửa metadata/video/publication/schema.
+
+Lượt chatbot đầuQUEUED doDocker/agent/E5/assistantworker đãdừng trênmáy, không phải lỗi key; phiên testrevoke. Đang Start-AssistantLocal -SkipBuild khởi động lại dịch vụ owned trước thử2model. Docsratings/reviews sửa ghi nhận key/eligibility/tool cũ, báo cáo docs/testing/providers-live-2026-12-04.md. Không push tronglượt này.
+
+### Nguồn thật và chatbot đã hoạt động — 04/12/2026
+
+DockerDesktop đã khởi động ẩn; Start-AssistantLocal -SkipBuild khôi phục RabbitMQ/Ollama/E5/Python/API14952/assistantworker22576, không tải lại model hoặc đổi profile. Thử lại HPChamber2002 giữ mapping672/cache3review READY; live APIđiểmIMDb7,5/10,Meta63/100. Chrome website→runSUCCEEDED/OLLAMA/GEMINI3.1flashlite/ratingsREADY/reviewsREADY/citationKho1 đạt; hai ôđiểm vàkhungchat hiển thịđúng,0pageerror/0requestAPIprovider từbrowser/mobilekhôngtràn. Phiên testrevoke, reports/ảnhchỉ .local/providers.
+
+Đã kiểm exactproviderkeys không có trong docs sửa hoặc distweb,28doclinks/gitdiffcheck đạt, env/runtimeignored. Chỉ cấu hìnhlocal/mappingreview/cache vàdoc được cập nhật; không sửaapplication/schema/notebook, không chạy lại fixturesuite hoặc push. Những ghi chú NOT_CONFIGURED/54bảng cũ trong runbook đã phân biệt với trạng thái hiện hành59bảng.
+
+## 04/12/2026 — Điểm cho các phim còn lại
+
+Đã gọi ratings tuần tự cho toàn bộ5phim public (không còn trang kế tiếp), HTTP200. Spider-Man: Brand New Day2026 READY IMDb8,0/10, Metascore66/100; HPChamber2002 READY7,5/63; Hitpig2024 READY5,2/null. Yunmeng Romance2026 NOT_FOUND được xác nhận trực tiếp OMDb HTTP200/movie not found; phim kỹ thuật streaming thiếu năm giữ NOT_FOUND. Không gán điểm giả hoặc dùng điểmTMDB thay Metascore.
+
+Chrome kiểm5trang chi tiết khớp API và thẻSpider-Man trang chủ8,0/66; mobile390khôngtràn,0pageerror/0providerAPIrequesttừbrowser. Artifactprivateignored .local/providers/remaining-ratings.json, yunmeng-rating-check.json, remaining-ratings-browser.json, spider-man-scores.png. Điểm chỉ lookup/cacheRAM API (READY24giờ,NOT_FOUND5phút), chưa lưuDB; không đổi metadata/schema/source/video/reviewmapping hoặc restart runtime. Cập nhật báo cáo providers-live-2026-12-04; không commit/push.
+
+## 04/12/2026 — README streaming và cấu hình nguồn
+
+Theo yêu cầu sửa README và up GitHub, bổ sung mục phát video và vị trí code: bảng player/API/DTO/service/encoding/provider/worker/verifier/tracker, sơ đồ luồng CDN, API phiên phát, ABR/buffer/phục hồi/native HLS/MP4 dự phòng và giới hạn URL CDN chưa có TTL/DRM. Hướng dẫn nguồn điểm/review nêu đúng .env.api.local, OMDb/TMDB độc lập, mapping/sync trong admin, cache RAM 24 giờ/5 phút/60 giây và quota 2 lượt đồng thời/200 lượt bắt đầu mỗi ngày cho từng API process. .env.assistant.local dành cho cấu hình chatbot/Gemini. Thêm kết quả nguồn thật đã kiểm ngày 04/12 và liên kết báo cáo; không gọi đó là chạy lại test.
+
+Kiểm tra 5 file tài liệu: 129 liên kết local, 14 anchor và 28 lệnh npm hợp lệ (đối chiếu tên script trong package.json); code fences, UTF-8 và git diff --check đạt. Đối chiếu 14 giá trị secret local và credential patterns không có finding. Chỉ sửa tài liệu, không đổi code/schema/runtime hoặc chạy lại suite ứng dụng/inference. Commit d2f7bcb dành riêng cho 3 tài liệu nguồn; README/memory có commit tài liệu riêng. Đích công bố origin/main tại https://github.com/dinhtung2722005/project_flim, dùng push thường và đối chiếu SHA remote; receipt kết quả nằm trong .local/publish-readme-2026-12-04.json (ignored). Không stage env, .local, trọng số, video hoặc tài liệu cá nhân.
