@@ -262,6 +262,9 @@ export class AssistantCatalogService {
               ? "HYBRID_E5"
               : "LEXICAL_FUZZY",
         query: dto.query,
+        hasTitleMatch: lexical.some((x) =>
+          ["EXACT", "TITLE", "FUZZY"].includes(x.reason),
+        ),
         appliedFilters,
         reasons,
         cacheHit: semantic.cacheHit,

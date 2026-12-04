@@ -1,6 +1,6 @@
 # Services
 
-Thư mục xử lý nghiệp vụ, transaction, quyền trên tài nguyên và truy cập database. Có 21 service.
+Thư mục xử lý nghiệp vụ, transaction, quyền trên tài nguyên và truy cập database. Có 22 service.
 
 | File | Phạm vi |
 | --- | --- |
@@ -44,3 +44,5 @@ Admin25/11: AdminAdvancedService xử lý moderation/audit/ETag/lock chung với
 
 
 [catalog-batch.service.ts](catalog-batch.service.ts) quản lý preview/execute/history riêng; CatalogService nhận transaction tùy chọn để giữ thay đổi phim và receipt/audit/outbox nguyên tử. [Hợp đồng](../../../../docs/api/catalog-batches.md).
+
+[AssistantWebService](assistant-web.service.ts) bổ sung Wikipedia theo consent khi nội bộ thiếu metadata; provider ở packages/assistant/src/web-search.ts. Fetch ngoài transaction, không đưa text nguồn vào Qwen và không thêm table/queue/tool. [Runbook](../../../../docs/api/assistant-web-search.md).

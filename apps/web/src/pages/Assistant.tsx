@@ -14,6 +14,7 @@ import { ErrorBox, Spinner } from "../components/ui";
 import "../assistant.css";
 import { AssistantAnswerFeedback } from "../components/AssistantAnswerFeedback";
 import { AssistantFeedback } from "../components/AssistantFeedback";
+import { AssistantWebResults } from "../components/AssistantWebResults";
 type Turn = { key: string; question: string; run?: Row; error?: Error };
 const terminal = new Set(["SUCCEEDED", "FAILED", "CANCELLED", "TIMED_OUT"]);
 const runErrors: Record<string, string> = {
@@ -64,6 +65,7 @@ export function AssistantPage() {
     [text, setText] = useState(""),
     [busy, setBusy] = useState(false),
     [avoidSpoilers, setAvoidSpoilers] = useState(true),
+    [allowExternalSearch, setAllowExternalSearch] = useState(true),
     [error, setError] = useState<Error | null>(null);
   const filtersDirty = useRef(true);
   function changeFilters(
@@ -110,6 +112,7 @@ export function AssistantPage() {
     const generation = ++epoch.current;
     const controller = new AbortController();
     setCapabilities(null);
+    setAllowExternalSearch(true);
     setChosenTitle(contextTitleId);
     setChosenLabel("");
     setFilters({
@@ -131,7 +134,10 @@ export function AssistantPage() {
     intent.current = null;
     api("/assistant/capabilities", { signal: controller.signal })
       .then((r) => {
-        if (epoch.current === generation) setCapabilities(r.data);
+        if (epoch.current === generation) {
+          setCapabilities(r.data);
+          setAllowExternalSearch(r.data.webSearch === true);
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted && epoch.current === generation)
@@ -140,6 +146,7 @@ export function AssistantPage() {
     const logout = () => {
       void stop();
       setTurns([]);
+      setAllowExternalSearch(true);
       parent.current = undefined;
       depth.current = 0;
       intent.current = null;
@@ -212,6 +219,7 @@ export function AssistantPage() {
       message: question,
       limit: 5,
       avoidSpoilers,
+      allowExternalSearch,
       ...(chosenContext ? { contextTitleId: chosenContext } : {}),
       ...(parent.current ? { parentRunId: parent.current } : {}),
     };
@@ -604,7 +612,9 @@ export function AssistantPage() {
                 <span className="assistant-processing" role="status">
                   {t.run.status === "QUEUED"
                     ? "Đang chờ xử lý…"
-                    : "Đang tra cứu dữ liệu…"}
+                    : allowExternalSearch
+                      ? "Đang tra cứu kho và tìm nguồn web khi cần…"
+                      : "Đang tra cứu dữ liệu…"}
                 </span>
               )}
               {t.error && <p className="error-text">{t.error.message}</p>}
@@ -647,6 +657,9 @@ export function AssistantPage() {
                     ),
                   )}
                   <p className="assistant-answer-text">{t.run.result.answer}</p>
+                  {t.run.result.webSearch && (
+                    <AssistantWebResults web={t.run.result.webSearch} />
+                  )}
                   {t.run.result.cards?.length > 0 && (
                     <div className="assistant-cards">
                       {t.run.result.cards.map((card: Row, index: number) => (
@@ -823,6 +836,19 @@ export function AssistantPage() {
           />
           Tránh tiết lộ nội dung phim
         </label>
+        <label className="assistant-spoiler-toggle">
+          <input
+            type="checkbox"
+            checked={allowExternalSearch}
+            disabled={busy || !capabilities?.webSearch}
+            onChange={(e) => setAllowExternalSearch(e.target.checked)}
+          />
+          Tìm thêm trên Wikipedia khi thiếu dữ liệu
+        </label>
+        <small className="muted">
+          Khi bật, chỉ từ khóa phim được gửi tới Wikipedia; không gửi lịch sử
+          hội thoại.
+        </small>
         <div className="assistant-composer-bottom">
           <small className="muted">
             Enter để gửi · Shift + Enter để xuống dòng

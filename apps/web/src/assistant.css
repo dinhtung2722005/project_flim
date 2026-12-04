@@ -414,3 +414,26 @@
 .assistant-check input {
   width: auto;
 }
+
+.assistant-web-results {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.assistant-web-results h4 {
+  margin: 0 0 0.65rem;
+}
+.assistant-web-results ul {
+  padding-left: 1.25rem;
+}
+.assistant-web-results li + li {
+  margin-top: 1rem;
+}
+.assistant-web-results p {
+  margin: 0.5rem 0;
+}
+.assistant-web-excerpt {
+  white-space: pre-line;
+}

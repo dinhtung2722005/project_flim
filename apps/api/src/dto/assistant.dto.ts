@@ -105,6 +105,13 @@ export class CreateAssistantRunDto {
   @Max(5)
   limit = 5;
   @ApiPropertyOptional({ default: true }) @IsBoolean() avoidSpoilers = true;
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      "Automatically use bounded Wikipedia fallback when internal movie data is insufficient. Set false for catalog-only answers; evaluated independently for each run.",
+  })
+  @IsBoolean()
+  allowExternalSearch = true;
   @ApiPropertyOptional()
   @ValidateIf((_, v) => v !== undefined)
   @IsUUID()

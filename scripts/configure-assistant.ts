@@ -9,6 +9,7 @@ async function main() {
   const value = {
     ASSISTANT_ENABLED: "true",
     ASSISTANT_ENGINE: "CATALOG",
+    ASSISTANT_WEB_SEARCH: "true",
     ASSISTANT_WORKER_SECRET: randomBytes(32).toString("hex"),
     ASSISTANT_SERVICE_SECRET: randomBytes(32).toString("hex"),
     ASSISTANT_API_ORIGIN: "http://127.0.0.1:3000",

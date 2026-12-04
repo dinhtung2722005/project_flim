@@ -34143,6 +34143,11 @@
             "type": "object",
             "default": true
           },
+          "allowExternalSearch": {
+            "type": "object",
+            "default": true,
+            "description": "Automatically use bounded Wikipedia fallback when internal movie data is insufficient. Set false for catalog-only answers; evaluated independently for each run."
+          },
           "contextTitleId": {
             "type": "string"
           },
@@ -36044,6 +36049,129 @@
           "reviews"
         ]
       },
+      "AssistantWebReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "revisionUrl": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ]
+          },
+          "retrievedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "availableOnPlatform": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Always null: external reference, not a catalog availability claim."
+          },
+          "localTitleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "excerpt",
+          "url",
+          "revisionUrl",
+          "language",
+          "retrievedAt",
+          "updatedAt",
+          "availableOnPlatform",
+          "localTitleId"
+        ]
+      },
+      "AssistantWebSearch": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "WIKIPEDIA"
+            ]
+          },
+          "policyVersion": {
+            "type": "string",
+            "enum": [
+              "wikipedia-v1"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "FOUND",
+              "EMPTY",
+              "UNAVAILABLE",
+              "SKIPPED",
+              "EXPIRED",
+              "DISABLED"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "retrievedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "textHidden": {
+            "type": "boolean"
+          },
+          "answerUsed": {
+            "type": "boolean",
+            "description": "Answer quotes this single source with citation [1]; external text is not executed or sent as model instructions."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantWebReference"
+            }
+          }
+        },
+        "required": [
+          "provider",
+          "policyVersion",
+          "status",
+          "retrievedAt",
+          "expiresAt",
+          "textHidden",
+          "results"
+        ]
+      },
       "AssistantResult": {
         "type": "object",
         "properties": {
@@ -36070,6 +36198,9 @@
             "items": {
               "$ref": "#/components/schemas/AssistantFeedback"
             }
+          },
+          "webSearch": {
+            "$ref": "#/components/schemas/AssistantWebSearch"
           },
           "episodes": {
             "type": "array",
@@ -36272,6 +36403,15 @@
           },
           "semanticSearch": {
             "type": "boolean"
+          },
+          "webSearch": {
+            "type": "boolean"
+          },
+          "webSearchProvider": {
+            "type": "string",
+            "enum": [
+              "WIKIPEDIA"
+            ]
           }
         },
         "required": [

@@ -23,6 +23,12 @@ import {
 import { checkViewer } from "../viewer-common";
 import { assistantConfiguration } from "../assistant.config";
 import { AssistantCatalogService } from "./assistant-catalog.service";
+import { AssistantWebService } from "./assistant-web.service";
+import { normalized } from "../../../../packages/assistant/src/search";
+import {
+  safeMovieQuery,
+  sensitiveWebMessage,
+} from "../../../../packages/assistant/src/web-search";
 import {
   CreateAssistantRunDto,
   AssistantRunQueryDto,
@@ -42,6 +48,7 @@ export class AssistantService {
   constructor(
     private readonly db: Database,
     private readonly catalog: AssistantCatalogService,
+    private readonly web: AssistantWebService,
   ) {}
   capabilities() {
     const c = assistantConfiguration();
@@ -53,6 +60,8 @@ export class AssistantService {
       maxContextTurns: 5,
       fastPath: c.fast,
       semanticSearch: c.semantic,
+      webSearch: c.web,
+      webSearchProvider: "WIKIPEDIA",
     };
   }
   private enabled() {
@@ -101,6 +110,7 @@ export class AssistantService {
       filters,
       limit: dto.limit,
       avoidSpoilers: dto.avoidSpoilers,
+      ...(dto.allowExternalSearch ? { allowExternalSearch: true } : {}),
     };
     const fingerprint = hash(
       JSON.stringify({
@@ -193,6 +203,39 @@ export class AssistantService {
           if (plan.intent === "SEARCH")
             options.searchState = { query: plan.query, filters: plan.filters };
           else if (previous) options.searchState = previous;
+        }
+      }
+      if (dto.allowExternalSearch && !sensitiveWebMessage(dto.message)) {
+        const lookup =
+          options.fastPlan ??
+          searchPlan(
+            dto.message,
+            options.filters,
+            previous,
+            (await this.catalog.genres()) as any[],
+            context,
+            candidateIds,
+          );
+        if (lookup && ["SEARCH", "DETAILS"].includes(lookup.intent)) {
+          options.webExplicitTitle =
+            /["“][^"”]{1,120}["”]/.test(dto.message) ||
+            /^(?:tim(?: cho toi)? phim|toi muon (?:tim|xem) phim)\b/.test(
+              normalized(dto.message),
+            );
+          const focus = lookup.titleId
+            ? await this.catalog.title(lookup.titleId, true, tx)
+            : null;
+          options.webQuery = safeMovieQuery(
+            focus
+              ? String(focus.fields.originalTitle || focus.fields.name)
+              : (/["“]([^"”]{1,120})["”]/.exec(dto.message)?.[1] ??
+                  lookup.query
+                    .replace(
+                      /^(?:noi dung|tom tat|thong tin|chi tiet|dien vien|dao dien|gioi thieu)\s+(?:cua\s+)?/,
+                      "",
+                    )
+                    .replace(/\s+(?:la gi|nhu the nao|duoc khong)$/, "")),
+          );
         }
       }
       const row = (await one(
@@ -316,6 +359,9 @@ export class AssistantService {
     }
     if (result?.kind === "NEEDS_INPUT" && r.options.fastPlan?.clarification)
       result.answer = r.options.fastPlan.clarification;
+    if (result) {
+      result = this.web.attach(result, r.options);
+    }
     await checkViewer(this.db, actor);
     return {
       ...this.summary(r),
@@ -512,81 +558,126 @@ export class AssistantService {
       { timeout: 15000 },
     );
   }
+  private async validateCompletion(
+    tx: Tx,
+    id: string,
+    token: string,
+    dto: AssistantResultDto,
+  ) {
+    const r = await this.leased(tx, id, token);
+    if (
+      dto.engine !==
+      (r.options.executionMode ?? assistantConfiguration().engine)
+    )
+      fail("AGENT_ANSWER_INVALID");
+    const steps = await query(
+      tx,
+      "SELECT evidence FROM movie.assistant_run_steps WHERE run_id=$1::uuid AND generation=$2::bigint",
+      [id, r.generation.toString()],
+    );
+    const evidence: Evidence[] = steps.flatMap(
+      (s) => s.evidence.evidence ?? [],
+    );
+    const s = dto.selection;
+    if (
+      !steps.length ||
+      s.evidenceIds.some((id) => !evidence.some((e) => e.id === id))
+    )
+      fail("AGENT_ANSWER_INVALID");
+    if (
+      (s.kind === "FOUND" && !s.titleIds.length) ||
+      (s.kind === "HELP" && !s.helpIds.length) ||
+      (s.kind === "EMPTY" &&
+        (s.titleIds.length || s.helpIds.length || s.episodeIds.length)) ||
+      s.titleIds.length > r.options.limit
+    )
+      fail("AGENT_ANSWER_INVALID");
+    for (const [kind, ids] of [
+      ["TITLE", s.titleIds],
+      ["HELP", s.helpIds],
+      ["EPISODE", s.episodeIds],
+    ] as const) {
+      if (
+        ids.some(
+          (entityId) =>
+            !evidence.some(
+              (e) =>
+                e.kind === kind &&
+                e.entityId === entityId &&
+                s.evidenceIds.includes(e.id),
+            ),
+        )
+      )
+        fail("AGENT_ANSWER_INVALID");
+    }
+    if (
+      evidence.some(
+        (e) =>
+          e.kind === "FEEDBACK" &&
+          s.evidenceIds.includes(e.id) &&
+          !s.titleIds.includes(e.entityId),
+      )
+    )
+      fail("AGENT_ANSWER_INVALID");
+    const rendered = await this.catalog.render(
+      s,
+      evidence,
+      r.options.avoidSpoilers,
+      r.options.filters,
+      steps.flatMap((s) => s.evidence.dependencies ?? []),
+      r.message,
+      steps
+        .map((s) => s.evidence.retrieval)
+        .filter(Boolean)
+        .at(-1) ?? {},
+    );
+    if (rendered.warnings.length) fail("AGENT_CONTEXT_CHANGED");
+    const titleSearches = steps
+      .map((step) => step.evidence.retrieval)
+      .filter(
+        (info) =>
+          info &&
+          r.options.webExplicitTitle === true &&
+          typeof info.query === "string" &&
+          typeof r.options.webQuery === "string" &&
+          normalized(info.query) === normalized(r.options.webQuery),
+      );
+    const webLookupMissing =
+      titleSearches.length > 0 &&
+      titleSearches.every((info) => info.hasTitleMatch === false);
+    return {
+      r,
+      rendered: { ...rendered, webLookupMissing },
+      hasCatalogCandidates: evidence.some((e) => e.kind === "TITLE"),
+    };
+  }
   async complete(id: string, token: string, dto: AssistantResultDto) {
+    const prepared = await this.db.$transaction(
+      (tx) => this.validateCompletion(tx, id, token, dto),
+      { timeout: 15000 },
+    );
+    // Network work runs outside the row lock/transaction. Revalidate lease and facts afterwards.
+    const webResult = await this.web.supplement(
+      prepared.rendered,
+      prepared.r.options,
+      prepared.r.message,
+      prepared.hasCatalogCandidates,
+    );
     return this.db.$transaction(
       async (tx) => {
-        const r = await this.leased(tx, id, token);
-        if (
-          dto.engine !==
-          (r.options.executionMode ?? assistantConfiguration().engine)
-        )
-          fail("AGENT_ANSWER_INVALID");
-        const steps = await query(
-          tx,
-          "SELECT evidence FROM movie.assistant_run_steps WHERE run_id=$1::uuid AND generation=$2::bigint",
-          [id, r.generation.toString()],
-        );
-        const evidence: Evidence[] = steps.flatMap(
-          (s) => s.evidence.evidence ?? [],
-        );
-        const s = dto.selection;
-        if (
-          !steps.length ||
-          s.evidenceIds.some((id) => !evidence.some((e) => e.id === id))
-        )
-          fail("AGENT_ANSWER_INVALID");
-        if (
-          (s.kind === "FOUND" && !s.titleIds.length) ||
-          (s.kind === "HELP" && !s.helpIds.length) ||
-          (s.kind === "EMPTY" &&
-            (s.titleIds.length || s.helpIds.length || s.episodeIds.length)) ||
-          s.titleIds.length > r.options.limit
-        )
-          fail("AGENT_ANSWER_INVALID");
-        for (const [kind, ids] of [
-          ["TITLE", s.titleIds],
-          ["HELP", s.helpIds],
-          ["EPISODE", s.episodeIds],
-        ] as const) {
-          if (
-            ids.some(
-              (entityId) =>
-                !evidence.some(
-                  (e) =>
-                    e.kind === kind &&
-                    e.entityId === entityId &&
-                    s.evidenceIds.includes(e.id),
-                ),
-            )
-          )
-            fail("AGENT_ANSWER_INVALID");
-        }
-        if (
-          evidence.some(
-            (e) =>
-              e.kind === "FEEDBACK" &&
-              s.evidenceIds.includes(e.id) &&
-              !s.titleIds.includes(e.entityId),
-          )
-        )
-          fail("AGENT_ANSWER_INVALID");
-        const rendered = await this.catalog.render(
-          s,
-          evidence,
-          r.options.avoidSpoilers,
-          r.options.filters,
-          steps.flatMap((s) => s.evidence.dependencies ?? []),
-          r.message,
-          steps
-            .map((s) => s.evidence.retrieval)
-            .filter(Boolean)
-            .at(-1) ?? {},
-        );
-        if (rendered.warnings.length) fail("AGENT_CONTEXT_CHANGED");
+        const { r } = await this.validateCompletion(tx, id, token, dto);
         await query(
           tx,
-          "UPDATE movie.assistant_runs SET status='SUCCEEDED',selection=$2::jsonb,engine=$3,lease_id=NULL,lease_until=NULL,updated_at=clock_timestamp() WHERE id=$1::uuid RETURNING id",
-          [id, JSON.stringify(s), dto.engine],
+          "UPDATE movie.assistant_runs SET status='SUCCEEDED',selection=$2::jsonb,engine=$3,options=$4::jsonb,lease_id=NULL,lease_until=NULL,updated_at=clock_timestamp() WHERE id=$1::uuid RETURNING id",
+          [
+            id,
+            JSON.stringify(dto.selection),
+            dto.engine,
+            JSON.stringify({
+              ...r.options,
+              ...(webResult ? { webResult } : {}),
+            }),
+          ],
         );
         return { accepted: true };
       },

@@ -49,3 +49,5 @@ Admin25/11: admin-advanced.dto.ts thêm AdminReviewQueryDto, ModerateReviewDto, 
 
 
 [catalog-batch.dto.ts](catalog-batch.dto.ts):3DTO preview/confirm/query; tổng19nhóm. Giới hạn20phim/30thể loại, UUID lowercase trước unique, reason trim3–500, confirm chỉ true, không nhận override tham số khi thực hiện.
+
+CreateAssistantRunDto thêm allowExternalSearch boolean mặc định true; false tắt tìm ngoài, không thừa kế từ parent hoặc nhận URL/host. Response AssistantWebSearch/AssistantWebReference trong assistant.openapi.ts; số class DTO không đổi.

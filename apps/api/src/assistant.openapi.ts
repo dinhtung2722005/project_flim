@@ -113,12 +113,82 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
     },
     ["titleId", "titleName", "ratings", "reviews"],
   );
+  schemas.AssistantWebReference = obj(
+    {
+      id: str,
+      title: str,
+      description: str,
+      excerpt: str,
+      url: str,
+      revisionUrl: str,
+      language: { ...str, enum: ["vi", "en"] },
+      retrievedAt: time,
+      updatedAt: { ...time, nullable: true },
+      availableOnPlatform: {
+        type: "boolean",
+        nullable: true,
+        description:
+          "Always null: external reference, not a catalog availability claim.",
+      },
+      localTitleId: { ...id, nullable: true },
+    },
+    [
+      "id",
+      "title",
+      "description",
+      "excerpt",
+      "url",
+      "revisionUrl",
+      "language",
+      "retrievedAt",
+      "updatedAt",
+      "availableOnPlatform",
+      "localTitleId",
+    ],
+  );
+  schemas.AssistantWebSearch = obj(
+    {
+      provider: { ...str, enum: ["WIKIPEDIA"] },
+      policyVersion: { ...str, enum: ["wikipedia-v1"] },
+      status: {
+        ...str,
+        enum: [
+          "FOUND",
+          "EMPTY",
+          "UNAVAILABLE",
+          "SKIPPED",
+          "EXPIRED",
+          "DISABLED",
+        ],
+      },
+      reason: str,
+      retrievedAt: time,
+      expiresAt: time,
+      textHidden: { type: "boolean" },
+      answerUsed: {
+        type: "boolean",
+        description:
+          "Answer quotes this single source with citation [1]; external text is not executed or sent as model instructions.",
+      },
+      results: array(ref("AssistantWebReference")),
+    },
+    [
+      "provider",
+      "policyVersion",
+      "status",
+      "retrievedAt",
+      "expiresAt",
+      "textHidden",
+      "results",
+    ],
+  );
   schemas.AssistantResult = obj(
     {
       kind: { ...str, enum: ["FOUND", "EMPTY", "HELP", "NEEDS_INPUT"] },
       answer: str,
       cards: array(ref("AssistantCard")),
       feedback: array(ref("AssistantFeedback")),
+      webSearch: ref("AssistantWebSearch"),
       episodes: array(ref("AssistantEpisode")),
       sources: array(ref("AssistantSource")),
       warnings: array(str),
@@ -196,6 +266,8 @@ export function configureAssistantOpenApi(doc: OpenAPIObject) {
       maxContextTurns: { type: "integer", enum: [5] },
       fastPath: { type: "boolean" },
       semanticSearch: { type: "boolean" },
+      webSearch: { type: "boolean" },
+      webSearchProvider: { ...str, enum: ["WIKIPEDIA"] },
     },
     ["enabled", "engine", "scope", "retentionDays", "maxContextTurns"],
   );

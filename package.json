@@ -71,7 +71,8 @@
     "assistant:start:local": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantLocal.ps1",
     "assistant:semantic:setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AssistantSemantic.ps1 -Install",
     "benchmark:assistant:search": "ts-node --project apps/api/tsconfig.json scripts/assistant-search-benchmark.ts",
-    "test:assistant:search": "ts-node --project apps/api/tsconfig.json tests/assistant-search-logic.test.ts"
+    "test:assistant:search": "ts-node --project apps/api/tsconfig.json tests/assistant-search-logic.test.ts",
+    "test:assistant:web": "ts-node --project apps/api/tsconfig.json tests/assistant-web-search.test.ts"
   },
   "engines": {
     "node": ">=22.12"

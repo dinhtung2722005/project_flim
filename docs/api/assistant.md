@@ -2,6 +2,10 @@
 
 Triển khai 14/11/2026 tại E:\pj-Flim. UI: http://localhost:3000/assistant (đăng nhập). Có hai engine: CATALOG chạy tra cứu xác định trên dữ liệu website; OLLAMA dùng Qwen qua LangChain tool calling. Qwen đã qua smoke và kiểm thử chức năng website local ngày03/12/2026; xem [cài model và bằng chứng](assistant-local-model.md). Chưa nghiệm thu tải/HA/production.
 
+## Cập nhật tìm web — 04/12/2026
+
+Có fallback Wikipedia theo allowExternalSearch từng lượt, nguồn/revision/attribution và giới hạn rõ. Node.js xử lý sau tools nội bộ, không gửi text web cho model. Xem [web fallback](assistant-web-search.md) và [search v2](assistant-search-v2.md); một số mô tả baseline/prefetch/số bảng bên dưới ghi nhận mốc triển khai trước đó.
+
 ## Phạm vi đang có
 
 - Tìm phim từ metadata public, tên/alias/thể loại/người tham gia; bộ lọc loại/năm/quốc gia/thể loại.

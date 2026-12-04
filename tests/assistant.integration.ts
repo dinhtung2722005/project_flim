@@ -1,3 +1,4 @@
+import { runAssistantWebChecks } from "./assistant-web.integration";
 import { runAssistantSearchV2Checks } from "./assistant-search-v2.integration";
 import { runAssistantConversationChecks } from "./assistant-conversation.integration";
 import { runAssistantFeedbackChecks } from "./assistant-feedback.integration";
@@ -147,7 +148,7 @@ async function main() {
     ) =>
       api("post", "/api/v1/assistant/runs", u.token)
         .set("Idempotency-Key", randomUUID())
-        .send({ message, ...extra });
+        .send({ message, allowExternalSearch: false, ...extra });
     const internal = (id: string, path: string, cap: string, body: any = {}) =>
       api("post", "/api/v1/internal/assistant/runs/" + id + "/" + path)
         .set("Authorization", "Bearer " + cap)
@@ -710,6 +711,21 @@ async function main() {
       cancel,
     });
     checks += searchV2Checks;
+    const webSearch = await runAssistantWebChecks({
+      app,
+      f,
+      fixture,
+      seed,
+      create,
+      claim,
+      tool,
+      expect,
+      api,
+      internal,
+      selection,
+      cancel,
+    });
+    checks += webSearch.checks;
     const e2e =
       process.env.PJ_FLIM_TEST_ASSISTANT_E2E === "true"
         ? await runAssistantE2E({
@@ -725,6 +741,7 @@ async function main() {
       feedbackChecks,
       conversationChecks,
       searchV2Checks,
+      webSearch,
       e2e,
       database: "isolated disposable fixture",
       schemaTables: 59,
