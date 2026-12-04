@@ -1686,3 +1686,7 @@ tbody tr:hover {
   text-align: left;
   border-bottom: 1px solid var(--line);
 }
+
+.poster-availability{position:absolute;bottom:10px;left:10px;z-index:2;padding:5px 9px;border-radius:6px;background:rgba(12,20,27,.92);color:#f6d99a;font-size:12px;font-weight:600;}
+.metadata-publication-option{display:flex;align-items:center;gap:10px;margin:12px 0 20px;font-size:14px;}
+.metadata-publication-option input{width:18px;height:18px;}

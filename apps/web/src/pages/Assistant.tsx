@@ -358,6 +358,7 @@ export function AssistantPage() {
                             {card.year ?? "Chưa có năm"} ·{" "}
                             {card.kind === "SERIES" ? "Phim bộ" : "Phim lẻ"}
                           </p>
+                          {card.hasPlayableVideo === false && <p className="muted">Chưa có video</p>}
                           {card.genres?.length > 0 && (
                             <p>
                               {card.genres.map((g: Row) => g.name).join(" · ")}

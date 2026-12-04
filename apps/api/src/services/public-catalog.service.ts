@@ -15,7 +15,7 @@ import {
 } from "../common";
 import { PageDto } from "../dto/common.dto";
 import { PublicTitlesDto } from "../dto/catalog.dto";
-import { publicTitle, publicEpisode, titleFields } from "../viewer-common";
+import { catalogTitle, publicEpisode, titleFields } from "../viewer-common";
 @Injectable()
 export class PublicCatalogService {
   constructor(private readonly db: Database) {}
@@ -38,7 +38,7 @@ export class PublicCatalogService {
       "SELECT " +
         titleFields() +
         ",t.published_at::text AS __cursor_time FROM movie.titles t WHERE " +
-        publicTitle() +
+        catalogTitle() +
         " AND ($1='' OR position($1 in t.normalized_title)>0 OR EXISTS(SELECT 1 FROM movie.title_aliases al WHERE al.title_id=t.id AND position($1 in al.normalized_alias)>0) OR EXISTS(SELECT 1 FROM movie.credits cr JOIN movie.people pe ON pe.id=cr.person_id WHERE cr.title_id=t.id AND position($1 in pe.normalized_name)>0)) AND ($2::text IS NULL OR t.slug=$2) AND ($3::text IS NULL OR t.kind=$3) AND ($4::text IS NULL OR EXISTS(SELECT 1 FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id AND g.slug=$4)) AND ($5::int IS NULL OR t.release_year=$5) AND ($6::text IS NULL OR $6=ANY(t.country_codes)) AND ($7::timestamptz IS NULL OR (t.published_at,t.id)" +
         cmp +
         "($7::timestamptz,$8::uuid)) ORDER BY t.published_at " +
@@ -66,7 +66,7 @@ export class PublicCatalogService {
       "SELECT " +
         titleFields() +
         " FROM movie.titles t WHERE t.id=$1::uuid AND " +
-        publicTitle(),
+        catalogTitle(),
       [id],
     );
     if (!row) fail("RESOURCE_NOT_FOUND");
@@ -116,7 +116,7 @@ export class PublicCatalogService {
     const rows = await query(
       this.db,
       "SELECT s.id,s.title_id,s.number,s.name FROM movie.seasons s JOIN movie.titles t ON t.id=s.title_id WHERE s.title_id=$1::uuid AND " +
-        publicTitle() +
+        catalogTitle() +
         " AND EXISTS(SELECT 1 FROM movie.episodes e JOIN movie.video_assets a ON a.id=e.active_asset_id WHERE e.season_id=s.id AND " +
         publicEpisode() +
         ") AND ($2::int IS NULL OR (s.number,s.id)>($2::int,$3::uuid)) ORDER BY s.number,s.id LIMIT $4",
@@ -197,7 +197,7 @@ export class PublicCatalogService {
         "SELECT " +
           titleFields() +
           ",t.published_at::text AS __cursor_time FROM movie.titles t WHERE t.id<>$1::uuid AND " +
-          publicTitle() +
+          catalogTitle() +
           " AND EXISTS(SELECT 1 FROM movie.title_genres own JOIN movie.title_genres other ON other.genre_id=own.genre_id WHERE own.title_id=$1::uuid AND other.title_id=t.id) AND ($2::timestamptz IS NULL OR (t.published_at,t.id)<($2::timestamptz,$3::uuid)) ORDER BY t.published_at DESC,t.id DESC LIMIT $4",
         [id, cursor?.[0] ?? null, cursor?.[1] ?? null, dto.limit + 1],
       ),
@@ -212,7 +212,7 @@ export class PublicCatalogService {
   const row=await one(this.db,"SELECT value FROM movie.system_settings WHERE key='site'");
   const value=row?.value??{};
   const settings={name:typeof value.name==="string"?value.name.slice(0,100):"pj-Flim",description:typeof value.description==="string"?value.description.slice(0,500):"Phim hay, thật gần.",supportEmail:typeof value.supportEmail==="string"?value.supportEmail.slice(0,254):null};
-  const banners=await query(this.db,"SELECT b.id,b.title_id,b.image_asset_ref,b.headline,t.localized_title FROM movie.homepage_banners b JOIN movie.titles t ON t.id=b.title_id WHERE b.enabled AND (b.starts_at IS NULL OR b.starts_at<=clock_timestamp()) AND (b.ends_at IS NULL OR b.ends_at>clock_timestamp()) AND "+publicTitle()+" ORDER BY b.sort_order,b.id LIMIT 10");
+  const banners=await query(this.db,"SELECT b.id,b.title_id,b.image_asset_ref,b.headline,t.localized_title FROM movie.homepage_banners b JOIN movie.titles t ON t.id=b.title_id WHERE b.enabled AND (b.starts_at IS NULL OR b.starts_at<=clock_timestamp()) AND (b.ends_at IS NULL OR b.ends_at>clock_timestamp()) AND "+catalogTitle()+" ORDER BY b.sort_order,b.id LIMIT 10");
   return json({settings,banners});
  }
 }

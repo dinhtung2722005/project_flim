@@ -13,7 +13,7 @@ const labels: Record<CatalogIssue, string> = {
   NO_LANGUAGE: "Thiếu ngôn ngữ",
   NO_CREDITS: "Thiếu diễn viên/đạo diễn",
   NO_PLAYABLE_EPISODE: "Chưa có tập phát được",
-  PUBLISHED_WITHOUT_PLAYABLE: "Đã xuất bản nhưng không phát được",
+  PUBLISHED_WITHOUT_PLAYABLE: "Đã hiển thị, chưa có video",
 };
 export function AdminCatalogHealth() {
   const [term, setTerm] = useState(""),

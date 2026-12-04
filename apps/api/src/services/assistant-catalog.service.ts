@@ -18,7 +18,7 @@ import type {
   Selection,
 } from "../../../../packages/contracts/src/assistant";
 import { fail, hash, json } from "../common";
-import { publicTitle, publicEpisode } from "../viewer-common";
+import { catalogTitle, publicTitle, publicEpisode } from "../viewer-common";
 import {
   AssistantFiltersDto,
   AssistantHelpDto,
@@ -29,7 +29,7 @@ import { RatingsService } from "./ratings.service";
 import { ReviewsService } from "./reviews.service";
 type Row = Record<string, any>;
 const fields =
-  "t.id,t.localized_title,t.original_title,t.kind,t.release_year,t.synopsis,t.version::text AS version,t.country_codes,t.original_language";
+  "t.id,t.localized_title,t.original_title,t.kind,t.release_year,t.synopsis,t.version::text AS version,t.country_codes,t.original_language" + ",(" + publicTitle() + ") AS has_playable_video";
 const genres =
   "COALESCE((SELECT jsonb_agg(jsonb_build_object('slug',g.slug,'name',g.name) ORDER BY g.slug) FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id),'[]'::jsonb) AS genres";
 const aliases =
@@ -77,6 +77,7 @@ export class AssistantCatalogService {
       credits: (row.credits ?? []).slice(0, 20),
       countries: row.country_codes ?? [],
       language: row.original_language ?? null,
+      hasPlayableVideo: row.has_playable_video === true,
       version: row.version,
       ...(!avoid ? { synopsis: (row.synopsis ?? "").slice(0, 1000) } : {}),
     });
@@ -91,7 +92,7 @@ export class AssistantCatalogService {
         "," +
         credits +
         " FROM movie.titles t WHERE t.id=$1::uuid AND " +
-        publicTitle(),
+        catalogTitle(),
       [id],
     );
     return row ? this.titleFact(row, avoid) : null;
@@ -121,7 +122,7 @@ export class AssistantCatalogService {
         "," +
         credits +
         " FROM movie.titles t WHERE " +
-        publicTitle() +
+        catalogTitle() +
         " AND ($1::text IS NULL OR t.kind=$1) AND ($2::int IS NULL OR t.release_year=$2) AND ($3::text IS NULL OR EXISTS(SELECT 1 FROM movie.title_genres tg JOIN movie.genres g ON g.id=tg.genre_id WHERE tg.title_id=t.id AND g.slug=$3)) AND ($4::text IS NULL OR $4=ANY(t.country_codes)) ORDER BY t.published_at DESC,t.id DESC LIMIT 1001",
       [f.kind ?? null, f.year ?? null, f.genre ?? null, f.country ?? null],
     );

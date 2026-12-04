@@ -46,7 +46,7 @@ export class PublicCatalogController {
   @Get("titles")
   @ApiOperation({
     summary:
-      "Browse/search published playable titles; q matches normalized names, aliases and cast; signed cursor pagination.",
+      "Browse/search published title metadata, including titles without video; q matches normalized names, aliases and cast; signed cursor pagination.",
   })
   titles(@Query() dto: PublicTitlesDto) {
     return this.catalog.titles(dto);
@@ -88,7 +88,7 @@ export class PublicCatalogController {
   @Get("titles/:id/recommendations")
   @ApiOperation({
     summary:
-      "MVP related titles sharing genres; excludes hidden/unplayable titles.",
+      "Related published title metadata sharing genres; includes metadata-only titles and excludes hidden titles.",
   })
   recommendations(@Param("id", UuidPipe) id: string, @Query() dto: PageDto) {
     return this.catalog.recommendations(id, dto);
@@ -258,7 +258,7 @@ export class PlaybackController {
 export class LibraryController {
   constructor(private readonly library: LibraryService) {}
   @Get("watchlist")
-  @ApiOperation({ summary: "Your saved public playable titles." })
+  @ApiOperation({ summary: "Your saved published titles, including metadata-only titles." })
   watchlist(@Actor() actor: Principal, @Query() dto: PageDto) {
     return this.library.watchlist(actor, dto);
   }

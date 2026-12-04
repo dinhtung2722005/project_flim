@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
@@ -146,6 +147,10 @@ export class UpdateTitleDto extends PartialType(CreateTitleDto, {
 }) {}
 
 export class PublicationDto {
+  @ApiPropertyOptional({ default: false, description: "Title only: publish metadata even when no episode is playable. Does not authorize video playback." })
+  @IsOptional()
+  @IsBoolean()
+  metadataOnly?: boolean;
   @ApiProperty({ enum: ["PUBLISHED", "UNPUBLISHED"] })
   @IsIn(["PUBLISHED", "UNPUBLISHED"])
   status!: string;

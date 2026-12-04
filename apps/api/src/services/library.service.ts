@@ -14,7 +14,7 @@ import {
   ViewerRequest,
   budget,
   checkViewer,
-  publicTitle,
+  catalogTitle,
   publicEpisode,
   titleFields,
 } from "../viewer-common";
@@ -34,7 +34,7 @@ export class LibraryService {
         "SELECT " +
           titleFields() +
           ",w.created_at AS saved_at,w.created_at::text AS __cursor_time FROM movie.watchlist w JOIN movie.titles t ON t.id=w.title_id WHERE w.user_id=$1::uuid AND " +
-          publicTitle() +
+          catalogTitle() +
           " AND ($2::timestamptz IS NULL OR (w.created_at,t.id)<($2::timestamptz,$3::uuid)) ORDER BY w.created_at DESC,t.id DESC LIMIT $4",
         [actor.id, cursor?.[0] ?? null, cursor?.[1] ?? null, dto.limit + 1],
       ),

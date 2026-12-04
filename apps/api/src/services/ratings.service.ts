@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { Database, one } from "../../../../packages/database/src/database";
 import { fail } from "../common";
-import { publicTitle } from "../viewer-common";
+import { catalogTitle } from "../viewer-common";
 import {
   OmdbRatingsClient,
   ratingsConfiguration,
@@ -25,7 +25,7 @@ export class RatingsService {
     const row = await one(
       this.db,
       "SELECT t.id,t.kind,t.localized_title,t.original_title,t.release_year,t.version FROM movie.titles t WHERE t.id=$1::uuid AND " +
-        publicTitle(),
+        catalogTitle(),
       [id],
     );
     if (!row) fail("RESOURCE_NOT_FOUND");

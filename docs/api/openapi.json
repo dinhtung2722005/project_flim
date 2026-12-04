@@ -2612,7 +2612,7 @@
             }
           }
         },
-        "summary": "Read qualified view count for a public playable title, definition 2; counts start at measurementStartedAt, not page opens.",
+        "summary": "Read qualified view count for published title metadata, definition 2; counts start at measurementStartedAt, not page opens.",
         "tags": [
           "Viewer / Views"
         ]
@@ -9054,7 +9054,7 @@
             }
           }
         },
-        "summary": "Browse/search published playable titles; q matches normalized names, aliases and cast; signed cursor pagination.",
+        "summary": "Browse/search published title metadata, including titles without video; q matches normalized names, aliases and cast; signed cursor pagination.",
         "tags": [
           "Public / Catalog"
         ]
@@ -10464,7 +10464,7 @@
             }
           }
         },
-        "summary": "MVP related titles sharing genres; excludes hidden/unplayable titles.",
+        "summary": "Related published title metadata sharing genres; includes metadata-only titles and excludes hidden titles.",
         "tags": [
           "Public / Catalog"
         ]
@@ -13170,7 +13170,7 @@
             "bearer": []
           }
         ],
-        "summary": "Your saved public playable titles.",
+        "summary": "Your saved published titles, including metadata-only titles.",
         "tags": [
           "My library"
         ]
@@ -34433,6 +34433,11 @@
       "PublicationDto": {
         "type": "object",
         "properties": {
+          "metadataOnly": {
+            "type": "boolean",
+            "default": false,
+            "description": "Title only: publish metadata even when no episode is playable. Does not authorize video playback."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -34761,6 +34766,10 @@
           "publishedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "hasPlayableVideo": {
+            "type": "boolean",
+            "description": "True only when a published episode has verified HLS and backup. Metadata can be public when false."
           }
         },
         "required": [

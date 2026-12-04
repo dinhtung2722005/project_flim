@@ -270,6 +270,7 @@ export function TitleEditor() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState<Error | null>(null),
     [slugTouched, setSlugTouched] = useState(false),
+    [metadataOnly, setMetadataOnly] = useState(false),
     [revision, setRevision] = useState(0);
   const genres = useData<Page>("/admin/genres?limit=100");
   useEffect(() => {
@@ -353,7 +354,7 @@ export function TitleEditor() {
     if (
       !window.confirm(
         status === "PUBLISHED"
-          ? "Xuất bản phim để người xem có thể tìm thấy? Video và tập phim cần sẵn sàng."
+          ? (metadataOnly ? "Hiển thị thông tin phim cho người dùng, kể cả khi chưa có video?" : "Xuất bản phim để người xem có thể tìm thấy? Video và tập phim cần sẵn sàng.")
           : "Ẩn bộ phim khỏi kho phim công khai?",
       )
     )
@@ -367,6 +368,7 @@ export function TitleEditor() {
         headers: { "If-Match": current.etag },
         body: {
           status,
+          ...(status === "PUBLISHED" && metadataOnly ? { metadataOnly: true } : {}),
           reason:
             status === "PUBLISHED"
               ? "Xuất bản từ trang quản trị"
@@ -426,6 +428,12 @@ export function TitleEditor() {
         error={error}
         onRetry={id ? () => setRevision((v) => v + 1) : undefined}
       />
+      {loaded && loaded.publicationStatus !== "PUBLISHED" && auth.can("catalog.publish") && (
+        <label className="metadata-publication-option">
+          <input type="checkbox" checked={metadataOnly} disabled={busy} onChange={(e) => setMetadataOnly(e.target.checked)} />
+          Hiển thị phim khi chưa có video
+        </label>
+      )}
       <nav className="editor-sections" aria-label="Các mục quản lý phim">
         <a href="#film-information">Thông tin phim</a>
         {id && <a href="#film-episodes">Tập phim & video</a>}

@@ -221,3 +221,8 @@ CatalogBatchTools trong kho admin giữ tối đa20phim, form action/genres/reas
 ## Tham chiếu ảnh theo tài khoản — 03/12/2026
 
 poster() dùng helper cloudinary-image.ts. PublicID thông thường giữ VITE_CLOUDINARY_CLOUD_NAME hiện có; tham chiếu định dạng cloudinary-image/<cloudName>/<publicId> chọn tài khoản ảnh rõ ràng. Đây là namespace dành riêng cho image refs, không phải URL hoặc video policy. Chỉ tạo URL HTTPS res.cloudinary.com/image/upload, kiểm cloud/publicId/width và loại dot/empty segments/URL/query/fragment. Credential ảnh nằm ngoài bundle trong .env.catalog-images.local; frontend chỉ đọc cloudName công khai từ reference.7test helper, webbuild và Chrome4ảnh thật đạt; xem docs/testing/listtest-import-2026-12-03.md.
+
+
+## Hiển thị phim chưa có video — 03/12/2026
+
+Catalog và trang chi tiết nhận hasPlayableVideo. false hiện nhãn/nút khóa “Chưa có video”, vẫn mở metadata/ảnh/đoàn phim/lưu yêu thích; không tạo link hoặc request playback. Admin chi tiết phim có checkbox hiển thị khi chưa cóvideo để gửi metadataOnly=true với catalog.publish và ETag. Hướng dẫn/giới hạn batch và bằng chứng [metadata catalog](api/metadata-catalog.md).4phimlisttest hiện công khai cho khách; không mở draft hoặc episode chưa sẵn sàng.

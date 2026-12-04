@@ -122,7 +122,7 @@ export function Catalog() {
           </p>
           {featured && !filtered && (
             <Link className="button" to={"/titles/" + featured.id}>
-              <Play size={18} fill="currentColor" />
+              {featured.hasPlayableVideo === false ? <Clapperboard size={18} /> : <Play size={18} fill="currentColor" />}
               Khám phá bộ phim
               <ArrowRight size={17} />
             </Link>
@@ -154,7 +154,7 @@ export function Catalog() {
                 </>
               )}
               <span className="featured-play">
-                <Play size={25} fill="currentColor" />
+                {featured.hasPlayableVideo === false ? <Clapperboard size={25} /> : <Play size={25} fill="currentColor" />}
               </span>
             </div>
             <div className="featured-caption">
@@ -425,7 +425,7 @@ export function TitleDetail() {
               </Link>
             ) : (
               <button className="button" disabled>
-                Chưa có tập khả dụng
+                {movie.hasPlayableVideo === false ? "Chưa có video" : "Đang cập nhật tập phim"}
               </button>
             )}
             <button
@@ -489,7 +489,7 @@ export function TitleDetail() {
             ))}
           </div>
         ) : (
-          <p className="muted">Chưa có tập phim để xem.</p>
+          <p className="muted">{movie.hasPlayableVideo === false ? "Bạn có thể xem thông tin và lưu phim yêu thích. Video chưa được cập nhật." : "Chưa có tập phim để xem."}</p>
         )}
         {(episodes.cursor || seasons.cursor) && (
           <div className="button-row">
