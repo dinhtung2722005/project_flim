@@ -1,8 +1,8 @@
 # Luồng lấy review TMDB
 
-Cập nhật 23/11/2026. Đã triển khai backend, PostgreSQL, Swagger, màn hình quản trị và trang chi tiết phim. Đã kiểm thử với HTTP provider giả lập; **chưa xác nhận gọi TMDB thật vì token chưa được cấu hình và xác thực tại máy**.
+Cập nhật 04/12/2026. Đã triển khai backend, PostgreSQL, Swagger, màn hình quản trị và trang chi tiết phim. Đã kiểm thử provider giả lập và **xác thực TMDB thật ngày04/12/2026**, liên kết Harry Potter and the Chamber of Secrets2002 với TMDB672, đồng bộ3review vào cache PostgreSQL. Xem [báo cáo nguồn thật](../testing/providers-live-2026-12-04.md).
 
-OMDb vẫn phục vụ điểm IMDb/Metascore của notebook. Tính năng này lấy **review do người dùng TMDB viết**, gồm tác giả, điểm cá nhân thang 10, nội dung, ngôn ngữ, thời điểm và liên kết gốc. Không gọi đó là review IMDb/Metacritic hoặc điểm tổng hợp của phim.
+OMDb phục vụ điểm IMDb/Metascore qua RatingsService và notebook; TMDB là nguồn review riêng. Tính năng này lấy **review do người dùng TMDB viết**, gồm tác giả, điểm cá nhân thang 10, nội dung, ngôn ngữ, thời điểm và liên kết gốc. Không gọi đó là review IMDb/Metacritic hoặc điểm tổng hợp của phim.
 
 ## Cấu hình và chạy
 
@@ -18,7 +18,7 @@ Lỗi xác thực, mất kết nối hoặc token sai định dạng không thay
 
 Nếu còn lỗi, gửi mã lỗi và HTTP status, không gửi token: TMDB_TOKEN_FORMAT_INVALID là sai định dạng; TMDB_AUTH_REJECTED là HTTP401/403; TMDB_RATE_LIMITED là429; TMDB_UNAVAILABLE là5xx; TMDB_CONNECTION_FAILED là mạng/DNS/proxy/TLS. Lỗi đường dẫn script dùng đường dẫn tuyệt đối ở lệnh trên. Nếu chỉ muốn lưu cấu hình mà chưa restart, bỏ -RestartApi.
 
-3. Chạy migration bổ sung bằng PowerShell:
+3. Với database mới/chưa có bảng review, chạy migration bổ sung bằng PowerShell. Local ngày04/12 đã có schema, không cần chạy migration để thêm token:
 
 ~~~powershell
 $env:PJ_FLIM_APPLY_REVIEWS='true'
@@ -28,7 +28,7 @@ npm.cmd run db:generate
 npm.cmd run build:all
 ~~~
 
-Migration có advisory lock, từ chối database hệ thống, lưu danh sách schema trước thay đổi tại .local/reviews/pre-migration-schema.json. Chạy lại chỉ kiểm tra schema/grants; không xóa dữ liệu. Database hiện hành có 54 bảng, thêm review_sources và external_reviews; baseline 47 bảng giữ nguyên. Không dùng db push.
+Migration có advisory lock, từ chối database hệ thống, lưu danh sách schema trước thay đổi tại .local/reviews/pre-migration-schema.json. Chạy lại chỉ kiểm tra schema/grants; không xóa dữ liệu. Migration review thêm review_sources và external_reviews ở giai đoạn schema54bảng; dự án hiện có59bảng sau các mở rộng khác. Không dùng db push.
 
 4. Khởi động lại API bằng quy trình hiện có; khi đang chạy local bằng script dự án:
 
@@ -37,7 +37,7 @@ powershell.exe -NoProfile -File scripts/Start-LocalProcess.ps1 -Service api
 ~~~
 
 5. Mở **/admin/titles/{UUID}**, tìm mục **Review từ TMDB**. Bấm **Tìm phim trên TMDB**, đối chiếu tên/năm/loại, chọn ID rồi **Kiểm tra và lưu liên kết**. Bấm **Tải review**.
-6. Người xem đọc ở **/titles/{UUID}#reviews**. Phim phải PUBLISHED và có media đủ điều kiện; phim nháp chỉ được xem review trong quản trị.
+6. Người xem đọc ở **/titles/{UUID}#reviews**. Metadata phim phải PUBLISHED theo catalog hiện hành, không bắt buộc có video; phim nháp chỉ được xem review trong quản trị.
 
 Khi thiếu token, API vẫn khởi động; trả danh sách rỗng với meta.status=NOT_CONFIGURED. Quản trị giải thích thiếu cấu hình và khóa nút gọi nguồn. Không sinh review hoặc điểm giả. Không có quyền catalog.write thì không thể tìm/liên kết/tải/xóa nguồn.
 
@@ -87,7 +87,7 @@ Lỗi nguồn lần cập nhật sau không xóa cache hợp lệ trước đó.
 5. Kiểm schema, ID phim/page/review ID, URL bài gốc, tên tác giả và thang điểm; tối đa 20 bài, mỗi nội dung tối đa 12.000 ký tự. Loại script/style/tag HTML, không render HTML/Markdown. Nội dung dài là phần giới hạn; link gốc cho bài đầy đủ. Không tải avatar, không theo liên kết trong bài.
 6. Transaction cuối kiểm lại quyền/session, version title/mapping, đúng lease và chưa hết hạn. Thay toàn bộ cache, đặt TTL 24 giờ và audit completed cùng transaction. Thiếu quyền ghi audit thì rollback.
 7. Khi lỗi chỉ giải phóng lease của chính lượt đó; không ghi đè mapping đã đổi. Mapping bị xóa/thay hoặc title đổi trong lúc tải dẫn tới REVIEW_CONTEXT_CHANGED.
-8. Đọc public kiểm lại publication/media; cursor ký HMAC và bind title, scope admin/public, generation/version và lần refresh. Cursor cũ sau refresh/mapping đổi bị từ chối.
+8. Đọc public kiểm lại publication/catalog eligibility; cursor ký HMAC và bind title, scope admin/public, generation/version và lần refresh. Cursor cũ sau refresh/mapping đổi bị từ chối.
 
 Không tự xuất bản phim hoặc tạo video. Không đưa review chưa tin cậy vào system prompt. Đồng bộ hiện do quản trị chủ động; chưa có lịch RabbitMQ tự refresh. Cache quá hạn không được hiển thị, nhưng hàng cũ chỉ bị thay/xóa ở lần sync hoặc gỡ mapping tiếp theo.
 
@@ -113,7 +113,7 @@ Các lỗi chuẩn khác: VALIDATION_FAILED=422, AUTHENTICATION_REQUIRED=401, AU
 
 Đã sửa ba điểm ở notebook Colab: hiển thị URL review, giữ review_refs khi model chỉ trích dẫn catalog, coi đúng DDGSException("No results found.") là kết quả rỗng. Timeout/lỗi nguồn vẫn báo lỗi.
 
-Notebook search_web hiện **chỉ tìm URL**, có read_verified=false/da_doc_bai=false; không đọc hoặc copy bài từ Moveek/VnExpress/Guardian. Website chatbot CATALOG chưa có tool đọc external_reviews hay tổng hợp nội dung TMDB; người xem đọc ở trang chi tiết. Không coi phần này là đã nghiệm thu inference Qwen/Colab thật.
+Notebook search_web hiện **chỉ tìm URL**, có read_verified=false/da_doc_bai=false; không đọc hoặc copy bài từ Moveek/VnExpress/Guardian. Website chatbot có get_title_feedback để đọc metadata review từ cache. Qwen nhận metadata, Gemini nhận điểm và số review hiển thị; body review không vào model hoặc embedding. Người xem đọc đoạn trích theo spoiler policy tại UI, không coi đó là quyền tổng hợp bài review bằng LLM. Không coi phần này là đã nghiệm thu inference Qwen/Colab thật.
 
 ## Nguồn và attribution
 
